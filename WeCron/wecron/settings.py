@@ -100,6 +100,11 @@ CACHES = {
         'LOCATION': '/tmp/wecron_storage',
         'TIMEOUT': None,
     },
+    # In the database, so that a cron job claimed on one machine is skipped on the others
+    'cron': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'cron_lock',
+    },
 }
 
 WSGI_APPLICATION = 'wecron.wsgi.application'

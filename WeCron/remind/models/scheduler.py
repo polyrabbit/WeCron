@@ -11,8 +11,9 @@ logger = logging.getLogger(__name__)
 
 
 class RemindScheduler(BackgroundScheduler):
-    misfire_grace_time = 5 * 60
-    MAX_WAIT_TIME = 60*60  # wake up every hour
+    misfire_grace_time = 10 * 60
+    # A remind saved on another machine or worker wakes only that one, so poll twice per grace period
+    MAX_WAIT_TIME = misfire_grace_time // 2
     RETRY_WAIT_TIME = 30
     MISSED_LOOKBACK = timedelta(days=7)
     _swept_until = None
@@ -56,7 +57,7 @@ class RemindScheduler(BackgroundScheduler):
             # The sweep was rolled back, start it over. Retrying soon won't send twice, notifications go out on commit
             self._swept_until = None
             return self.RETRY_WAIT_TIME
-        # APScheduler 3.x waits forever on None, so poll at least hourly
+        # APScheduler 3.x waits forever on None, so keep polling
         return self.MAX_WAIT_TIME
 
     def reschedule_missed(self, until):

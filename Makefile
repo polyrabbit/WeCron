@@ -36,6 +36,7 @@ clean:
 
 syncdb:
 	python WeCron/manage.py migrate --noinput
+	python WeCron/manage.py createcachetable
 
 release: test
 	ansible-playbook deploy/playbook.yml -v
