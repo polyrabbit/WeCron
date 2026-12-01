@@ -16,7 +16,7 @@ from django.contrib.postgres.fields import ArrayField
 from django.db.models.signals import pre_save
 from django.dispatch import receiver
 from common import wechat_client
-from remind.utils import nature_time
+from remind.utils import nature_time, miniapp_link, MINIAPP_SETTINGS_PAGE, WEB_SETTINGS_URL
 from remind.signals import participant_modified
 from wechatpy import WeChatException
 
@@ -117,6 +117,10 @@ class Remind(models.Model):
             'user_id': uid,
             'template_id': '4Az0yqszw8TBJE9hLhjghZ4aA8HwYXM_VVr62wLnTUo',
             'url': self.get_absolute_url(full=True),
+            'mini_program': None if self.external_url else {
+                'appid': settings.WX_MINIAPP_APPID,
+                'pagepath': self.get_miniapp_page(),
+            },
             'data': {
                 "first": {
                     "value": '\U0001F552 %s' % self.title(),
@@ -143,7 +147,7 @@ class Remind(models.Model):
                 self.local_time_string('Y/n/d(D) G:i'),
                 self.nature_time_defer(),
                 ('重复：' + self.get_repeat_text() + '\n') if self.has_repeat() else '',
-                '<a href="%s">详情</a>' % self.get_absolute_url(True))
+                self.link('详情'))
             message_params['raw_text'] = raw_text
         # Send only after the scheduler commits, a rolled back batch would otherwise be sent again on retry
         transaction.on_commit(lambda: notify_executor.submit(self.send_template_message, message_params, self.desc, user),
@@ -264,6 +268,15 @@ class Remind(models.Model):
             return urljoin(settings.HOST_NAME, url)
         return url
 
+    def get_miniapp_page(self):
+        return 'pages/detail/detail?id=' + self.pk.hex
+
+    def link(self, text):
+        """A link to the remind in text messages, reminds created through the API keep their own URL"""
+        if self.external_url:
+            return '<a href="%s">%s</a>' % (self.external_url, text)
+        return miniapp_link(text, self.get_miniapp_page(), self.get_absolute_url(True))
+
     def get_api_endpoint(self):
         return reverse('remind-detail', kwargs={'pk': self.pk.hex})
 
@@ -283,13 +296,13 @@ def update_notify_time(instance, **kwargs):
 def notify_participant_modified(sender, participant, add, **kwargs):
     if not sender.owner.notify_subscription:
         return
-    settings_link = '\n<a href="%s">通知设置</a>' % urljoin(settings.HOST_NAME, '/reminds/#/settings')
+    settings_link = '\n' + miniapp_link('通知设置', MINIAPP_SETTINGS_PAGE, WEB_SETTINGS_URL)
     if add:
-        notification = '\U0001F389 %s订阅了你的提醒：<a href="%s">%s</a>\n%s' % (
-            participant.get_full_name(), sender.get_absolute_url(True), sender.title(), settings_link)
+        notification = '\U0001F389 %s订阅了你的提醒：%s\n%s' % (
+            participant.get_full_name(), sender.link(sender.title()), settings_link)
     else:
-        notification = '\U0001F494 %s退出了你的提醒：<a href="%s">%s</a>\n%s' % (
-            participant.get_full_name(), sender.get_absolute_url(True), sender.title(), settings_link)
+        notification = '\U0001F494 %s退出了你的提醒：%s\n%s' % (
+            participant.get_full_name(), sender.link(sender.title()), settings_link)
     logger.info('Trying to notify user %s for participant modification on %s', sender.owner.get_full_name(), sender.desc)
     if sender.owner.last_message_time and now() - sender.owner.last_message_time < timedelta(hours=48):
         try:

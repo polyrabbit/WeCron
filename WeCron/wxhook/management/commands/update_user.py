@@ -2,12 +2,15 @@
 
 import time
 import random
+from datetime import timedelta
 
 from django.core.management import BaseCommand
 from django.contrib.auth import get_user_model
-from django.db import connection
+from django.db import transaction
 from django.db.utils import DatabaseError
+from django.utils import timezone
 from common import wechat_client
+from remind.models import Remind
 from wechatpy import WeChatClientException
 
 BATCH_SIZE = 90
@@ -17,22 +20,18 @@ class Command(BaseCommand):
 
     def handle(self, *args, **options):
         self.check_subscribtion()
-        self.clear_reminds()
-        self.clear_user()
+        self.clear_unsubscribed()
 
-    def clear_reminds(self):
-        with connection.cursor() as cursor:
-            try:
-                cursor.execute('delete from time_remind r where not exists(select * from "user" where r.owner_id="user".openid and "user".subscribe=true)')
-                print('deleted %d reminds' % cursor.rowcount)
-            except DatabaseError as e:
-                print(e)
-
-    def clear_user(self):
+    def clear_unsubscribed(self):
+        # Spare users who messaged us within a day, they may have unsubscribed by mistake
+        stale = get_user_model().objects.filter(subscribe=False).exclude(
+            last_message_time__gte=timezone.now() - timedelta(days=1))
         try:
-            # Through the ORM, which deletes their tokens as well
-            _, deleted = get_user_model().objects.filter(subscribe=False).delete()
-            print('deleted %d users' % deleted.get('wechat_user.WechatUser', 0))
+            with transaction.atomic():
+                reminds, _ = Remind.objects.filter(owner__in=stale).delete()
+                # Through the ORM, so their tokens and EOS alerts cascade
+                _, deleted = stale.delete()
+            print('deleted %d reminds, %d users' % (reminds, deleted.get('wechat_user.WechatUser', 0)))
         except DatabaseError as e:
             print(e)
 

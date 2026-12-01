@@ -113,8 +113,5 @@ class MiniAppLoginTestCase(TestCase):
 
     def test_unsubscribed_token_rejected(self):
         auth = {'HTTP_AUTHORIZATION': 'Token ' + self.login().json()['token']}
-        # Users with more than 100 reminds are kept
-        Remind.objects.bulk_create([Remind(time=timezone.now(), owner=self.user) for _ in range(101)])
         self.user.unsubscribe()
-        self.assertTrue(WechatUser.objects.filter(pk=self.user.pk).exists())
         self.assertEqual(self.client.get(reverse('remind-list'), **auth).status_code, 401)

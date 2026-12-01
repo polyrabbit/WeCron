@@ -1,14 +1,13 @@
 # coding: utf-8
 
 import logging
-from urllib.parse import urljoin
 from django.core.management import BaseCommand
 from django.contrib.auth import get_user_model
 from django.utils import timezone
-from django.conf import settings
 from wechatpy import WeChatException
 
 from remind.models import Remind
+from remind.utils import miniapp_link, MINIAPP_SETTINGS_PAGE, WEB_SETTINGS_URL
 from common import wechat_client
 from wxhook.message_handler import WechatMessage
 
@@ -48,7 +47,7 @@ class Command(BaseCommand):
             morning_greeting = '/:sun早上好%s, 你今天的提醒有:\n\n%s\n\n%s' % (
                 user.get_full_name(),
                 '\n'.join(remind_text_list),
-                '<a href="%s">早报设置</a>' % urljoin(settings.HOST_NAME, '/reminds/#/settings'))
+                miniapp_link('早报设置', MINIAPP_SETTINGS_PAGE, WEB_SETTINGS_URL))
             try:
                 wechat_client.message.send_text(user.openid, morning_greeting)
                 logger.info('Send %s morning greeting to %s', len(remind_text_list), user.get_full_name())

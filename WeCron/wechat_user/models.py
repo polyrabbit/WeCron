@@ -118,13 +118,9 @@ class WechatUser(AbstractBaseUser):
         timezone.activate(self.get_timezone())
 
     def unsubscribe(self):
+        # Keep the data for users who unsubscribe by mistake, the daily update_user command cleans it up later
         self.subscribe = False
-        existing_count = self.time_reminds_created.count()
-        if existing_count <= 100:
-            self.time_reminds_created.all().delete()
-            self.delete()
-        else:
-            self.save(update_fields=['subscribe'])
+        self.save(update_fields=['subscribe'])
 
 # A hack around django's not allowing override a parent model's attribute
 WechatUser._meta.get_field('password').null = True

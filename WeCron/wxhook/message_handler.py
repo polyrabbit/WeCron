@@ -73,7 +73,7 @@ class WechatMessage(object):
             if reminder.has_repeat():
                 reply_lines.append('重复: %s' % reminder.get_repeat_text())
             # TODO: add \U0001F449 to the left of 修改
-            reply_lines.append('\n<a href="%s">修改/分享</a>' % reminder.get_absolute_url(True))
+            reply_lines.append('\n' + reminder.link('修改/分享'))
             return self.text_reply('\n'.join(reply_lines))
         except ParseError as e:
             return self.text_reply(str(e))
@@ -225,8 +225,8 @@ class WechatMessage(object):
             elif not next_run_found:
                 next_run_found = True
                 emoji = '\U0001F51C'  # Soon
-            remind_text_list.append('%s %s - <a href="%s">%s</a>' %
-                                    (emoji, rem.local_time_string('G:i'), rem.get_absolute_url(True), rem.title()))
+            remind_text_list.append('%s %s - %s' %
+                                    (emoji, rem.local_time_string('G:i'), rem.link(rem.title())))
         return remind_text_list
 
 
