@@ -64,8 +64,8 @@ Page({
     this.load();
   },
 
-  load() {
-    const silent = !!this.data.model;
+  load(event) {
+    const silent = !!this.data.model || !!(event && event.detail && event.detail.silent);
     const seq = this.loadSeq = (this.loadSeq || 0) + 1;
     return api.get(this.data.id, { silent })
       .then((remind) => {

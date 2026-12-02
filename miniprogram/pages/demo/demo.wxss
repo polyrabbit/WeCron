@@ -1,0 +1,40 @@
+@import "../list/list.wxss";
+
+.demo-note {
+  padding: 24rpx;
+  background: #f5f8fd;
+  color: var(--text-light);
+  font-size: 24rpx;
+  line-height: 1.6;
+  text-align: center;
+}
+.demo-icon {
+  width: 56rpx;
+  height: 56rpx;
+  flex-shrink: 0;
+}
+.demo-title {
+  padding: 32rpx;
+  background: var(--positive);
+  color: #fff;
+  font-size: 40rpx;
+  line-height: 1.5;
+}
+.demo-field {
+  display: flex;
+  justify-content: space-between;
+  padding: 28rpx 32rpx;
+  border-bottom: 1rpx solid var(--border);
+  font-size: 30rpx;
+}
+.demo-label {
+  margin-right: 24rpx;
+  color: var(--text-light);
+  flex-shrink: 0;
+}
+.demo-desc {
+  padding: 32rpx;
+  color: var(--text-light);
+  font-size: 28rpx;
+  line-height: 1.7;
+}

@@ -36,15 +36,17 @@ Page({
   },
 
   onShow() {
-    if (app.globalData.listDirty && this.data.loaded) this.reload();
+    // While the guide is visible, it owns the return-from-WeChat check.
+    if (!this.data.notSubscribed && app.globalData.listDirty && this.data.loaded) this.reload();
   },
 
-  reload() {
+  reload(event) {
+    const silent = !!(event && event.detail && event.detail.silent);
     // The current list stays as it is until the new one arrives, it is what the user sees and taps
     app.globalData.listDirty = false;
     const generation = ++this.generation;
     this.reloading = true;
-    return api.getList()
+    return api.getList(null, { silent })
       .then((page) => {
         if (generation !== this.generation) return;
         this.reminds = page.results;

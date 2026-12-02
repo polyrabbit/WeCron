@@ -1,0 +1,43 @@
+<view class="demo-note">示例内容，仅供查看，不会发送通知</view>
+
+<view wx:if="{{notFound}}" class="hint">未找到这个示例，请返回列表查看。</view>
+
+<block wx:elif="{{example}}">
+  <view class="demo-title">{{example.title}}</view>
+  <view wx:if="{{example.ownerName}}" class="demo-field">
+    <text class="demo-label">发起人</text>
+    <text>{{example.ownerName}}</text>
+  </view>
+  <view class="demo-field">
+    <text class="demo-label">时间</text>
+    <text>{{example.dateText}} {{example.timeText}}</text>
+  </view>
+  <view class="demo-field">
+    <text class="demo-label">提醒时间</text>
+    <text>{{example.deferText}}</text>
+  </view>
+  <view class="demo-field">
+    <text class="demo-label">重复周期</text>
+    <text>{{example.repeatText}}</text>
+  </view>
+  <view class="demo-desc">{{example.desc}}</view>
+</block>
+
+<block wx:else>
+  <view wx:for="{{groups}}" wx:for-item="group" wx:key="title">
+    <view class="item-divider">{{group.title}}</view>
+    <view class="item" wx:for="{{group.reminds}}" wx:for-item="remind" wx:key="id"
+          data-id="{{remind.id}}" bindtap="viewDetail" hover-class="item-hover">
+      <image class="demo-icon" src="/images/clock-grey.png" />
+      <view class="item-body">
+        <view class="item-title">{{remind.title}}</view>
+        <view class="item-sub">
+          <text>{{remind.timeText}}</text>
+          <text wx:if="{{remind.repeats}}" class="tag">{{remind.repeatText}}</text>
+          <text wx:if="{{remind.ownerName}}" class="tag tag-shared">来自 {{remind.ownerName}}</text>
+        </view>
+      </view>
+      <image class="chevron" src="/images/chevron-grey.png" />
+    </view>
+  </view>
+</block>

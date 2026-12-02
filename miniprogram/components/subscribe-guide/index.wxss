@@ -1,9 +1,101 @@
-.guide-button {
-  width: 400rpx !important;
+:host {
+  display: block;
 }
 
-.guide-note {
-  margin-top: 32rpx;
-  font-size: 24rpx;
-  color: #aaa;
+.subscribe-guide {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 80rpx 40rpx 160rpx;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  text-align: center;
+  line-height: 1.6;
+}
+
+.subscribe-guide-mark {
+  width: 96rpx;
+  height: 96rpx;
+  margin-bottom: 40rpx;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 28rpx;
+  background: var(--positive, #387ef5);
+}
+.subscribe-guide-mark image {
+  width: 52rpx;
+  height: 52rpx;
+}
+
+.subscribe-guide-title {
+  color: #222;
+  font-size: 38rpx;
+  font-weight: 600;
+}
+.subscribe-guide-desc {
+  margin-top: 20rpx;
+  color: #666;
+  font-size: 27rpx;
+  line-height: 1.8;
+}
+
+.subscribe-guide-primary,
+.subscribe-guide-secondary {
+  width: 440rpx;
+  max-width: 100%;
+  margin: 56rpx 0 0;
+  padding: 0 24rpx;
+  border-radius: 12rpx;
+  background: var(--positive, #387ef5);
+  color: #fff;
+  font-size: 30rpx;
+  font-weight: normal;
+  line-height: 88rpx;
+}
+.subscribe-guide-secondary {
+  margin-top: 20rpx;
+  background: #f1f5fc;
+  color: var(--positive, #387ef5);
+}
+.subscribe-guide-primary[disabled] {
+  background: #eaf1fd;
+  color: #6d8abd;
+}
+.subscribe-guide-primary-hover {
+  opacity: 0.85;
+}
+.subscribe-guide-primary::after,
+.subscribe-guide-secondary::after,
+.subscribe-guide-link::after {
+  border: none;
+}
+
+.subscribe-guide-link {
+  width: auto;
+  margin: 16rpx 0 0;
+  padding: 0 24rpx;
+  background: transparent;
+  color: #777;
+  font-size: 26rpx;
+  font-weight: normal;
+  line-height: 88rpx;
+}
+.subscribe-guide-link[disabled] {
+  background: transparent;
+  color: #999;
+}
+.subscribe-guide-link-hover {
+  color: var(--positive, #387ef5);
+}
+
+.subscribe-guide-message {
+  min-height: 90rpx;
+  max-width: 560rpx;
+  margin-top: 12rpx;
+  color: #777;
+  font-size: 26rpx;
+  line-height: 1.7;
 }

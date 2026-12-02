@@ -145,8 +145,9 @@ function showError(err) {
 
 // Logs in on demand and retries once if the token is rejected.
 // options.silent: no loading toast or error alert
+// options.subscriptionGuide: the page handles not_subscribed with an inline guide
 function request(options) {
-  const { silent } = options;
+  const { silent, subscriptionGuide } = options;
   if (!silent) showLoading();
   // Remember the token used, so a late 401 of an old token can't clear a fresh one
   let usedToken = null;
@@ -166,8 +167,9 @@ function request(options) {
       return ensureLogin().then(send);
     })
     .catch((err) => {
-      console.error('[api]', options.method || 'GET', options.url, err.statusCode, err.message);
-      if (!silent) showError(err);
+      const handled = subscriptionGuide && err.code === 'not_subscribed';
+      if (!handled) console.error('[api]', options.method || 'GET', options.url, err.statusCode, err.message);
+      if (!silent && !handled) showError(err);
       throw err;
     })
     .finally(() => {
@@ -191,11 +193,13 @@ function confirmRemove(id, isOwner) {
 
 module.exports = {
   getUser,
+  // Recheck with WeChat rather than accepting a cached token. The guide owns feedback.
+  checkSubscription: login,
   confirmRemove,
-  getList: (url) => request({ url: url || '/reminds/api/' }),
-  get: (id, options) => request(Object.assign({ url: '/reminds/api/' + id + '/' }, options)),
+  getList: (url, options) => request(Object.assign({ url: url || '/reminds/api/', subscriptionGuide: true }, options)),
+  get: (id, options) => request(Object.assign({ url: '/reminds/api/' + id + '/', subscriptionGuide: true }, options)),
   update: (id, payload) => request({ url: '/reminds/api/' + id + '/', method: 'PATCH', data: payload }),
   subscribe: (id) => request({ url: '/reminds/api/' + id + '/subscribe/', method: 'POST' }),
-  getProfile: () => request({ url: '/profile/api/' }),
+  getProfile: (options) => request(Object.assign({ url: '/profile/api/', subscriptionGuide: true }, options)),
   updateProfile: (payload) => request({ url: '/profile/api/', method: 'PATCH', data: payload })
 };

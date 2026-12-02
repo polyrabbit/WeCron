@@ -25,13 +25,14 @@ Page({
 
   onShow() {
     // A failed first load would otherwise leave the page empty forever
-    if (!this.data.profile && !this.loading) this.load();
+    if (!this.data.profile && !this.data.notSubscribed && !this.loading) this.load();
   },
 
-  load() {
+  load(event) {
+    const silent = !!(event && event.detail && event.detail.silent);
     this.loading = true;
     this.setData({ failed: false });
-    return api.getProfile()
+    return api.getProfile({ silent })
       .then((profile) => {
         const tz = profile.timezone || DEFAULT_TZ;
         let timezoneIndex = TIMEZONES.findIndex((t) => t.value === tz);

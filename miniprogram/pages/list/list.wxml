@@ -16,7 +16,7 @@
       </block>
     </view>
 
-    <subscribe-guide wx:if="{{notSubscribed}}" bindretry="reload" />
+    <subscribe-guide id="subscribe-guide" wx:if="{{notSubscribed}}" bindretry="reload" />
 
     <block wx:else>
       <view class="pull-hint" wx:if="{{hasPrevious}}">下拉查看之前的提醒</view>

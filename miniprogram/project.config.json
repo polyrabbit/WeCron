@@ -8,12 +8,16 @@
       {
         "value": "tools",
         "type": "folder"
+      },
+      {
+        "value": "config.local.js",
+        "type": "file"
       }
     ],
     "include": []
   },
   "setting": {
-    "urlCheck": false,
+    "urlCheck": true,
     "es6": true,
     "enhance": true,
     "postcss": true,

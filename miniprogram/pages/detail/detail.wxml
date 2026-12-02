@@ -1,4 +1,4 @@
-<subscribe-guide wx:if="{{notSubscribed}}" bindretry="load" />
+<subscribe-guide id="subscribe-guide" wx:if="{{notSubscribed}}" bindretry="load" />
 
 <view class="hint" wx:elif="{{loadFailed}}" bindtap="load">
   <view class="guide-title">加载失败</view>

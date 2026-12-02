@@ -2,7 +2,8 @@
   "pages": [
     "pages/list/list",
     "pages/settings/settings",
-    "pages/detail/detail"
+    "pages/detail/detail",
+    "pages/demo/demo"
   ],
   "window": {
     "navigationBarBackgroundColor": "#387ef5",
