@@ -1,4 +1,5 @@
 const api = require('../../utils/api');
+const theme = require('../../utils/theme');
 const fmt = require('../../utils/format');
 const { nameOf } = require('../../utils/avatar');
 
@@ -163,7 +164,7 @@ Page({
       title: '是否订阅此提醒？',
       content: remind.title + (remind.desc ? '\n' + remind.desc : ''),
       confirmText: '订阅',
-      confirmColor: '#387ef5',
+      confirmColor: theme.colors().positive,
       success: (res) => {
         if (!res.confirm) return;
         api.subscribe(remind.id)

@@ -11,6 +11,7 @@ from django.urls import reverse
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.utils.timezone import localtime, now, timedelta
+from django.utils.html import escape
 from django.utils.formats import date_format
 from django.contrib.postgres.fields import ArrayField
 from django.db.models.signals import pre_save
@@ -111,16 +112,16 @@ class Remind(models.Model):
             logger.info('User %s has unsubscribed, skip sending notification' % name)
             return
         user.activate_timezone()
+        mini_program = None
+        if not self.external_url and settings.WX_MINIAPP_APPID:
+            mini_program = {'appid': settings.WX_MINIAPP_APPID, 'pagepath': self.get_miniapp_page()}
         # Prepare all parameters, in case they get modified when sending message asyncly
         # TODO: test those parameters
         message_params = {
             'user_id': uid,
             'template_id': '4Az0yqszw8TBJE9hLhjghZ4aA8HwYXM_VVr62wLnTUo',
             'url': self.get_absolute_url(full=True),
-            'mini_program': None if self.external_url else {
-                'appid': settings.WX_MINIAPP_APPID,
-                'pagepath': self.get_miniapp_page(),
-            },
+            'mini_program': mini_program,
             'data': {
                 "first": {
                     "value": '\U0001F552 %s' % self.title(),
@@ -274,7 +275,7 @@ class Remind(models.Model):
     def link(self, text):
         """A link to the remind in text messages, reminds created through the API keep their own URL"""
         if self.external_url:
-            return '<a href="%s">%s</a>' % (self.external_url, text)
+            return '<a href="%s">%s</a>' % (escape(self.external_url), escape(text))
         return miniapp_link(text, self.get_miniapp_page(), self.get_absolute_url(True))
 
     def get_api_endpoint(self):

@@ -1,4 +1,6 @@
 const api = require('../../utils/api');
+const openProfile = require('../../utils/official-account');
+const theme = require('../../utils/theme');
 const fmt = require('../../utils/format');
 const { nameOf } = require('../../utils/avatar');
 
@@ -32,7 +34,12 @@ Page({
 
   onLoad() {
     this.deleteWidth = wx.getWindowInfo().windowWidth / 750 * DELETE_BUTTON_RPX;
+    this.unwatchTheme = theme.watch(({ background }) => this.setData({ refresherBackground: background }));
     this.reload();
+  },
+
+  onUnload() {
+    this.unwatchTheme();
   },
 
   onShow() {
@@ -86,6 +93,11 @@ Page({
     });
   },
 
+  // A tap event isn't an options object, keep the contract with the helper explicit
+  openAccount() {
+    openProfile();
+  },
+
   retry() {
     this.setData({ failed: false });
     this.reload();
@@ -101,6 +113,8 @@ Page({
   },
 
   onRefresherRefresh() {
+    // The "earlier" button can be tapped again while its request is in flight
+    if (this.data.refreshing) return;
     this.setData({ refreshing: true, pullReady: false });
     const done = () => this.setData({ refreshing: false });
     if (this.data.notSubscribed || !this.data.loaded || this.data.failed) {

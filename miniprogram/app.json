@@ -6,17 +6,17 @@
     "pages/demo/demo"
   ],
   "window": {
-    "navigationBarBackgroundColor": "#387ef5",
-    "navigationBarTextStyle": "white",
+    "navigationBarBackgroundColor": "@navBg",
+    "navigationBarTextStyle": "@navText",
     "navigationBarTitleText": "微定时",
-    "backgroundColor": "#f5f5f5",
-    "backgroundTextStyle": "dark"
+    "backgroundColor": "@bg",
+    "backgroundTextStyle": "@bgText"
   },
   "tabBar": {
-    "color": "#c3d8fc",
-    "selectedColor": "#ffffff",
-    "backgroundColor": "#387ef5",
-    "borderStyle": "black",
+    "color": "@tabColor",
+    "selectedColor": "@tabSelected",
+    "backgroundColor": "@tabBg",
+    "borderStyle": "@tabBorder",
     "list": [
       {
         "pagePath": "pages/list/list",
@@ -33,6 +33,8 @@
     ]
   },
   "style": "v2",
+  "darkmode": true,
+  "themeLocation": "theme.json",
   "sitemapLocation": "sitemap.json",
   "lazyCodeLoading": "requiredComponents"
 }

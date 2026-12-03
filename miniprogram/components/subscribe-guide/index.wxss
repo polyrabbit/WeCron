@@ -10,7 +10,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  background: #fff;
+  background: var(--card);
   text-align: center;
   line-height: 1.6;
 }
@@ -23,7 +23,7 @@
   align-items: center;
   justify-content: center;
   border-radius: 28rpx;
-  background: var(--positive, #387ef5);
+  background: var(--positive-bg, #387ef5);
 }
 .subscribe-guide-mark image {
   width: 52rpx;
@@ -31,13 +31,13 @@
 }
 
 .subscribe-guide-title {
-  color: #222;
+  color: var(--text-strong);
   font-size: 38rpx;
   font-weight: 600;
 }
 .subscribe-guide-desc {
   margin-top: 20rpx;
-  color: #666;
+  color: var(--text-light);
   font-size: 27rpx;
   line-height: 1.8;
 }
@@ -49,7 +49,7 @@
   margin: 56rpx 0 0;
   padding: 0 24rpx;
   border-radius: 12rpx;
-  background: var(--positive, #387ef5);
+  background: var(--positive-bg, #387ef5);
   color: #fff;
   font-size: 30rpx;
   font-weight: normal;
@@ -57,12 +57,12 @@
 }
 .subscribe-guide-secondary {
   margin-top: 20rpx;
-  background: #f1f5fc;
+  background: var(--positive-soft);
   color: var(--positive, #387ef5);
 }
 .subscribe-guide-primary[disabled] {
-  background: #eaf1fd;
-  color: #6d8abd;
+  background: var(--positive-soft);
+  color: var(--text-placeholder);
 }
 .subscribe-guide-primary-hover {
   opacity: 0.85;
@@ -78,14 +78,14 @@
   margin: 16rpx 0 0;
   padding: 0 24rpx;
   background: transparent;
-  color: #777;
+  color: var(--text-light);
   font-size: 26rpx;
   font-weight: normal;
   line-height: 88rpx;
 }
 .subscribe-guide-link[disabled] {
   background: transparent;
-  color: #999;
+  color: var(--text-placeholder);
 }
 .subscribe-guide-link-hover {
   color: var(--positive, #387ef5);
@@ -95,7 +95,7 @@
   min-height: 90rpx;
   max-width: 560rpx;
   margin-top: 12rpx;
-  color: #777;
+  color: var(--text-light);
   font-size: 26rpx;
   line-height: 1.7;
 }

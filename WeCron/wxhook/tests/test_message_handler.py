@@ -259,7 +259,7 @@ class MessageHandlerTestCase(TestCase):
         """
         wechat_msg = self.build_wechat_msg(req_text)
         resp_xml = handle_message(wechat_msg)
-        self.assertIn('直接输入文字或者语音就可以快速创建提醒', resp_xml)
+        self.assertIn('直接说一句话就能创建提醒', resp_xml)
         self.user.refresh_from_db()
         self.assertTrue(self.user.subscribe)
 

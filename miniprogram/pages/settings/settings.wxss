@@ -6,7 +6,7 @@ page {
   display: flex;
   align-items: center;
   padding: 40rpx 32rpx;
-  background-color: var(--positive);
+  background-color: var(--positive-bg);
 }
 .profile-avatar {
   border-radius: 50%;
@@ -26,7 +26,7 @@ page {
 
 .setting {
   padding: 28rpx 32rpx;
-  background-color: #fff;
+  background-color: var(--card);
   border-bottom: 1rpx solid var(--border);
 }
 .setting-main {
@@ -44,11 +44,19 @@ page {
   margin-left: 32rpx;
   text-align: right;
   font-size: 30rpx;
-  /* CSS variables are not inherited by the native input */
+  /* CSS variables are not inherited by the native input, so the dark colors are spelled out */
   color: #444;
 }
 .nickname-placeholder {
   color: #aaa;
+}
+@media (prefers-color-scheme: dark) {
+  .nickname-input {
+    color: #d8d8d8;
+  }
+  .nickname-placeholder {
+    color: #7d7d7d;
+  }
 }
 
 .setting-value {
@@ -77,4 +85,7 @@ page {
   font-size: 24rpx;
   text-align: center;
   color: var(--text-placeholder);
+}
+.footer-link {
+  color: var(--positive);
 }

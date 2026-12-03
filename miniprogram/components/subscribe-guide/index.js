@@ -1,10 +1,11 @@
 const api = require('../../utils/api');
+const openProfile = require('../../utils/official-account');
 const { officialAccount } = require('../../config');
 
 Component({
   data: {
     accountName: officialAccount.name,
-    canOpen: !!officialAccount.originalId && typeof wx.openOfficialAccountProfile === 'function',
+    canOpen: openProfile.canOpen,
     opening: false,
     checking: false,
     message: ''
@@ -43,18 +44,18 @@ Component({
         this.copyName();
         return;
       }
-      this.setData({ opening: true, message: '' });
-      wx.openOfficialAccountProfile({
-        username: officialAccount.originalId,
-        fail: (err) => {
-          if (!this.alive || /cancel/i.test(err.errMsg || '')) return;
+      this.setData({ message: '' });
+      const started = openProfile({
+        fail: () => {
           // Never copy without a click: let the user choose the fallback themselves.
-          this.setData({ canOpen: false, message: '暂时无法直接打开，可复制名称到微信搜索。' });
+          if (this.alive) this.setData({ canOpen: false, message: '暂时无法直接打开，可复制名称到微信搜索。' });
         },
         complete: () => {
           if (this.alive) this.setData({ opening: false });
         }
       });
+      // Somebody else is opening it, don't lock the buttons on a call that will never complete
+      if (started) this.setData({ opening: true });
     },
 
     copyName() {

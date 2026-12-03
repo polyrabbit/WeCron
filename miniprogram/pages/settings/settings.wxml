@@ -26,7 +26,7 @@
   <view class="setting">
     <view class="setting-main">
       <view class="setting-title">早报</view>
-      <switch checked="{{hasMorningGreeting}}" color="#387ef5" bindchange="onMorningGreetingChange" />
+      <switch checked="{{hasMorningGreeting}}" color="{{switchColor}}" bindchange="onMorningGreetingChange" />
     </view>
     <view class="setting-desc">开启后，微定时会在每天早晨推送今天的提醒列表，方便亲们提前做好准备。</view>
   </view>
@@ -34,7 +34,7 @@
   <view class="setting">
     <view class="setting-main">
       <view class="setting-title">提醒被订阅通知</view>
-      <switch checked="{{notifySubscription}}" color="#387ef5" bindchange="onNotifyChange" />
+      <switch checked="{{notifySubscription}}" color="{{switchColor}}" bindchange="onNotifyChange" />
     </view>
     <view class="setting-desc">开启后，每当有人订阅你分享出去的提醒时，微定时会给你发条通知。</view>
   </view>
@@ -49,7 +49,7 @@
     </view>
   </picker>
 
-  <view class="footer">在公众号「微定时WeCron」里直接说出你的提醒，例如“明天早上8点提醒我开会”</view>
+  <view class="footer">在公众号<text class="footer-link" bindtap="openAccount">「微定时WeCron」</text>里直接说出你的提醒，例如“明天上午10点提醒我开会”</view>
 
   <ad-banner position="settings" />
 </block>

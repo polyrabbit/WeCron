@@ -17,6 +17,11 @@ App({
     this.globalData.listDirty = true;
   },
 
+  // A stale share or a page removed in a later version lands here instead of a blank error screen
+  onPageNotFound() {
+    wx.switchTab({ url: '/pages/list/list' });
+  },
+
   userID() {
     const user = this.globalData.user || api.getUser();
     return user ? user.id : null;

@@ -1,4 +1,5 @@
 const { baseUrl } = require('../config');
+const theme = require('./theme');
 
 const TOKEN_KEY = 'wecron_token';
 const USER_KEY = 'wecron_user';
@@ -55,14 +56,15 @@ function hideLoading() {
   }
 }
 
-function rawRequest({ url, method = 'GET', data, header = {} }) {
+function rawRequest({ url, method = 'GET', data, header = {}, timeout = 15000 }) {
   return new Promise((resolve, reject) => {
     wx.request({
       url: absUrl(url),
       method,
       data,
       header: Object.assign({ 'Content-Type': 'application/json' }, header),
-      timeout: 50000,
+      // Long enough for a slow mobile network, short enough that a dead request doesn't hang the page
+      timeout,
       success(res) {
         if (res.statusCode >= 200 && res.statusCode < 300) {
           resolve(res.data);
@@ -90,7 +92,8 @@ function wxLogin() {
 function login() {
   if (!loginPromise) {
     loginPromise = wxLogin()
-      .then((code) => rawRequest({ url: '/miniprogram/login', method: 'POST', data: { code } }))
+      // The server calls WeChat with a 10s timeout of its own, leave room for it
+      .then((code) => rawRequest({ url: '/miniprogram/login', method: 'POST', data: { code }, timeout: 30000 }))
       .then((resp) => {
         wx.setStorageSync(TOKEN_KEY, resp.token);
         wx.setStorageSync(USER_KEY, resp.user);
@@ -117,30 +120,38 @@ function showError(err) {
   let title = '哎呀，出错啦！！！';
   let content = '请稍候再试~';
   if (err.statusCode === 0) {
-    // wx.request failed before reaching the server, its errMsg tells why, e.g. "url not in domain list"
-    title = '网络请求失败';
-    content = err.message;
+    // err.message holds wx.request's own text, e.g. "request:fail timeout", which means nothing to a user
+    title = '网络连接失败';
+    content = '请检查网络后重试';
   } else if (err.code === 'login_failed') {
     title = '登录失败';
-    content = '请稍后再试（' + err.message + '）';
+    content = '请稍后再试';
   } else if (err.code === 'not_subscribed') {
     title = '需要先关注公众号';
     content = '请关注公众号「微定时WeCron」后再试';
   } else if (err.code === 'not_configured') {
     title = '服务暂不可用';
-    content = '小程序登录尚未配置，请稍后再试';
+    content = '请稍后再试';
   } else if (err.statusCode === 404) {
     title = '没找到这个提醒';
     content = '它是不是被删了，或者你进错了地方？';
   } else if (err.statusCode === 403) {
     title = '没有权限';
     content = '亲，你不能这样做哦';
+  } else if (err.statusCode >= 500) {
+    title = '服务器忙';
+    content = '请稍后再试';
   } else if (err.statusCode === 400 && err.data) {
     // DRF validation errors
     const messages = [].concat(...Object.values(err.data).map((v) => [].concat(v)));
     if (messages.length) content = messages.join('\n');
   }
-  wx.showModal({ title, content, showCancel: false, confirmText: '知道了' });
+  wx.showModal({
+    title,
+    content,
+    showCancel: false,
+    confirmText: '知道了'
+  });
 }
 
 // Logs in on demand and retries once if the token is rejected.
@@ -182,7 +193,7 @@ function confirmRemove(id, isOwner) {
   return new Promise((resolve) => wx.showModal({
     title: isOwner ? '确认删除？' : '确认退出？',
     content: isOwner ? '' : '退出后将不再收到这条提醒',
-    confirmColor: '#387ef5',
+    confirmColor: theme.colors().positive,
     success: (res) => resolve(res.confirm),
     fail: () => resolve(false)
   })).then((confirmed) => confirmed && request({ url: '/reminds/api/' + id + '/', method: 'DELETE' }).then(() => {

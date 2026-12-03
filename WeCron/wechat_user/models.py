@@ -4,6 +4,9 @@ from datetime import datetime, timezone as dt_timezone
 from zoneinfo import ZoneInfo, available_timezones
 
 from django.db import models
+from django.db.models import F, Func, Value
+from django.db.models.signals import post_delete
+from django.dispatch import receiver
 from django.urls import reverse
 from django.utils import timezone
 from django.conf import settings
@@ -80,7 +83,9 @@ class WechatUser(AbstractBaseUser):
 
     USERNAME_FIELD = 'openid'
 
-    is_staff = True
+    is_staff = False  # No WeChat user should reach the admin, which needs a staff account of its own
+    # Set on the unsaved stand-ins from make_guest(), see save()
+    is_guest = False
 
     class Meta:
         ordering = ["-subscribe_time"]
@@ -117,6 +122,13 @@ class WechatUser(AbstractBaseUser):
     def activate_timezone(self):
         timezone.activate(self.get_timezone())
 
+    def save(self, *args, **kwargs):
+        # Guests only live for one request, writing one would create a user that signed up for nothing
+        if self.is_guest:
+            logger.debug('Ignored saving the guest %s', self.pk)
+            return 0
+        return super(WechatUser, self).save(*args, **kwargs)
+
     def unsubscribe(self):
         # Keep the data for users who unsubscribe by mistake, the daily update_user command cleans it up later
         self.subscribe = False
@@ -124,4 +136,15 @@ class WechatUser(AbstractBaseUser):
 
 # A hack around django's not allowing override a parent model's attribute
 WechatUser._meta.get_field('password').null = True
+
+
+@receiver(post_delete, sender=WechatUser, dispatch_uid='cleanup-deleted-user')
+def cleanup_deleted_user(sender, instance, **kwargs):
+    """The owner key is DO_NOTHING, so a deleted user would leave orphan reminds that raise DoesNotExist
+    for everyone still participating. Delete them with the user, and drop the user from shared ones"""
+    Remind.objects.filter(owner_id=instance.pk).delete()
+    # In a single UPDATE, the way participants are added and removed elsewhere
+    Remind.objects.filter(participants__contains=[instance.pk]).update(participants=Func(
+        F('participants'), Value(instance.pk), function='array_remove',
+        output_field=Remind._meta.get_field('participants')))
 

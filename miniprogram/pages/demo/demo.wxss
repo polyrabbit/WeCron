@@ -1,8 +1,8 @@
-@import "../list/list.wxss";
+@import "../../styles/list-item.wxss";
 
 .demo-note {
   padding: 24rpx;
-  background: #f5f8fd;
+  background: var(--positive-soft);
   color: var(--text-light);
   font-size: 24rpx;
   line-height: 1.6;
@@ -15,7 +15,7 @@
 }
 .demo-title {
   padding: 32rpx;
-  background: var(--positive);
+  background: var(--positive-bg);
   color: #fff;
   font-size: 40rpx;
   line-height: 1.5;

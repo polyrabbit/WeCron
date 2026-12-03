@@ -1,7 +1,7 @@
 <!-- The scroll-view refresher shows an arrow and a hint, native pull down refresh only shows three dots -->
 <view class="page">
   <scroll-view class="scroller" scroll-y
-               refresher-enabled refresher-default-style="none" refresher-background="#f5f5f5"
+               refresher-enabled refresher-default-style="none" refresher-background="{{refresherBackground}}"
                refresher-threshold="{{refresherThreshold}}" refresher-triggered="{{refreshing}}"
                bindrefresherpulling="onRefresherPulling" bindrefresherrefresh="onRefresherRefresh"
                bindrefresherrestore="onRefresherRestore" bindrefresherabort="onRefresherRestore"
@@ -19,7 +19,17 @@
     <subscribe-guide id="subscribe-guide" wx:if="{{notSubscribed}}" bindretry="reload" />
 
     <block wx:else>
-      <view class="pull-hint" wx:if="{{hasPrevious}}">下拉查看之前的提醒</view>
+      <view class="create-row" wx:if="{{loaded && !failed && groups.length}}"
+            bindtap="openAccount" hover-class="item-hover" aria-role="button">
+        <view class="create-icon"><view class="create-plus">+</view></view>
+        <view class="create-text">去公众号创建提醒</view>
+        <image class="chevron" src="/images/chevron-grey.png" />
+      </view>
+
+      <view class="earlier" wx:if="{{loaded && !failed && hasPrevious}}"
+            bindtap="onRefresherRefresh" hover-class="earlier-hover" aria-role="button">
+        <image class="earlier-arrow" src="/images/chevron-grey.png" />查看更早的提醒
+      </view>
 
       <view class="group" wx:for="{{groups}}" wx:for-item="group" wx:for-index="g" wx:key="title">
         <view class="item-divider">{{group.title}}</view>
@@ -50,7 +60,15 @@
       </view>
 
       <view class="hint" wx:if="{{failed}}" bindtap="retry">加载失败，点击重试</view>
-      <view class="hint" wx:if="{{loaded && !failed && !groups.length}}">这里空空如也，下拉查看之前的提醒~</view>
+      <view class="empty-state" wx:if="{{loaded && !failed && !groups.length}}">
+        <view class="empty-title">暂无提醒</view>
+        <view class="empty-desc">
+          <view>在公众号发消息即可创建提醒</view>
+          <view>例如“明天上午10点提醒我开会”</view>
+        </view>
+        <view class="empty-action" bindtap="openAccount" hover-class="empty-action-hover"
+              aria-role="button">去公众号创建</view>
+      </view>
       <view class="hint" wx:if="{{loadingNext}}">加载中...</view>
       <view class="hint hint-end" wx:if="{{loaded && groups.length && !hasNext}}">没有更多了</view>
 

@@ -3,14 +3,14 @@
 }
 
 .title-box {
-  background-color: var(--positive);
+  background-color: var(--positive-bg);
   padding: 32rpx 32rpx 40rpx;
 }
 .title-input {
   height: 88rpx;
   font-size: 56rpx;
   color: #fff;
-  border-bottom: 1rpx solid #ddd;
+  border-bottom: 1rpx solid var(--border);
 }
 .title-placeholder {
   color: rgba(255, 255, 255, 0.6);
@@ -28,14 +28,14 @@
   padding: 20rpx 32rpx;
   box-sizing: border-box;
   border-bottom: 1rpx solid var(--border);
-  background-color: #fff;
+  background-color: var(--card);
   font-size: 32rpx;
 }
 .row-top {
   align-items: flex-start;
 }
 .row-hover {
-  background-color: #f0f0f0;
+  background-color: var(--hover);
 }
 .row-icon {
   width: 44rpx;
@@ -85,12 +85,20 @@
   min-height: 132rpx;
   font-size: 32rpx;
   line-height: 1.5;
-  /* CSS variables are not inherited by the native textarea */
+  /* CSS variables are not inherited by the native textarea, so the dark colors are spelled out */
   color: #444;
   white-space: pre-wrap;
 }
 .desc-placeholder {
   color: #aaa;
+}
+@media (prefers-color-scheme: dark) {
+  .desc {
+    color: #d8d8d8;
+  }
+  .desc-placeholder {
+    color: #7d7d7d;
+  }
 }
 
 /* Bottom action bar */
@@ -100,7 +108,7 @@
   right: 0;
   bottom: 0;
   display: flex;
-  background-color: #fff;
+  background-color: var(--card);
   border-top: 1rpx solid var(--border);
   padding-bottom: env(safe-area-inset-bottom);
   z-index: 10;
@@ -116,12 +124,18 @@
   color: var(--text-light);
 }
 .action-hover {
-  background-color: #f0f0f0;
+  background-color: var(--hover);
 }
 .action-icon {
   width: 44rpx;
   height: 44rpx;
   margin-bottom: 6rpx;
+}
+/* The icons are solid #444 glyphs, which vanish on the dark bar */
+@media (prefers-color-scheme: dark) {
+  .action-icon {
+    filter: invert(1);
+  }
 }
 .action-button {
   margin: 0 !important;
@@ -142,7 +156,7 @@
   height: 44rpx;
   margin-bottom: 6rpx;
   border-radius: 50%;
-  background-color: #ccc;
+  background-color: var(--border);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -152,7 +166,7 @@
   height: 30rpx;
 }
 .save-active {
-  background-color: var(--positive);
+  background-color: var(--positive-bg);
 }
 .positive {
   color: var(--positive);
@@ -173,7 +187,7 @@
 }
 .sheet {
   width: 600rpx;
-  background-color: #fff;
+  background-color: var(--card);
   border-radius: 24rpx;
   overflow: hidden;
 }
@@ -182,7 +196,7 @@
   font-size: 34rpx;
   font-weight: 500;
   padding: 40rpx 0 16rpx;
-  color: #222;
+  color: var(--text-strong);
 }
 .sheet-body {
   max-height: 60vh;
@@ -201,7 +215,7 @@
 .person-tag {
   font-size: 22rpx;
   color: var(--positive);
-  background-color: rgba(56, 126, 245, 0.1);
+  background-color: var(--positive-soft);
   padding: 2rpx 12rpx;
   border-radius: 6rpx;
 }

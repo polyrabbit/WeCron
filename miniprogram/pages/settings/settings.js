@@ -1,4 +1,6 @@
 const api = require('../../utils/api');
+const openProfile = require('../../utils/official-account');
+const theme = require('../../utils/theme');
 const fmt = require('../../utils/format');
 const TIMEZONES = require('../../utils/timezones');
 
@@ -20,7 +22,13 @@ Page({
   },
 
   onLoad() {
+    // A native switch takes its colour as an attribute, not from CSS
+    this.unwatchTheme = theme.watch(({ positive }) => this.setData({ switchColor: positive }));
     this.load();
+  },
+
+  onUnload() {
+    this.unwatchTheme();
   },
 
   onShow() {
@@ -118,6 +126,11 @@ Page({
       const page = getCurrentPages().pop();
       if (page.route === 'pages/list/list') page.reload();
     });
+  },
+
+  // A tap event isn't an options object, keep the contract with the helper explicit
+  openAccount() {
+    openProfile();
   },
 
   onMorningGreetingChange(e) {

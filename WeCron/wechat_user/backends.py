@@ -26,9 +26,10 @@ class WeChatOAuth(oauth.WeChatOAuth):
 
 
 def make_guest(**kw):
+    """A stand-in for a visitor with no row in the database, its saves are ignored by WechatUser.save()"""
     u = UserModel(**kw)
     u.subscribe = False
-    u.save = lambda **kw: 1
+    u.is_guest = True
     return u
 
 

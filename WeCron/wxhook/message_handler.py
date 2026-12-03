@@ -21,6 +21,24 @@ logger = logging.getLogger(__name__)
 
 # Only messages from users open WeChat's 48 hours window for text messages, events allow a few replies within a minute
 USER_MESSAGES = frozenset(['text', 'image', 'voice', 'video', 'shortvideo', 'location', 'link'])
+# WeChat drops a text message over 2048 bytes, keep a margin for the envelope
+MAX_TEXT_REPLY_BYTES = 2000
+TRUNCATED_MARK = '……'
+
+
+def fit_text_reply(text):
+    """Cut a reply down to what WeChat accepts, on line boundaries so a link is never broken"""
+    if len(text.encode()) <= MAX_TEXT_REPLY_BYTES:
+        return text
+    budget = MAX_TEXT_REPLY_BYTES - len(TRUNCATED_MARK.encode()) - 1
+    lines, size = [], 0
+    for line in text.split('\n'):
+        size += len(line.encode()) + 1
+        if size > budget:
+            break
+        lines.append(line)
+    lines.append(TRUNCATED_MARK)
+    return '\n'.join(lines)
 
 
 class WechatMessage(object):
@@ -39,7 +57,7 @@ class WechatMessage(object):
 
     def text_reply(self, reply_str):
         return TextReply(
-            content=reply_str[:800],  # WeChat can only accept 2048 bytes of char
+            content=fit_text_reply(reply_str),
             message=self.message,
         ).render()
 
@@ -96,10 +114,12 @@ class WechatMessage(object):
 
     def welcome_text(self):
         return (
-            '亲爱的 %s，恭喜您找到了一个好的时间管理工具！\n\n'
-            '现在，直接输入文字或者语音就可以快速创建提醒啦~ 请点击下面的“使用方法”查看如何创建提醒。\n\n'
-            '如果您觉得体验还不错，欢迎把微定时推荐给亲朋好友们，也欢迎大家的各种反馈\U0001F91D\n\n'
-            'PS 这是一个开源项目，代码都在<a href="https://github.com/polyrabbit/WeCron">\U0001F449这里</a>，欢迎有开发技能的同学参与进来！'
+            '亲爱的 %s，欢迎使用微定时\U0001F60A\n\n'
+            '这是一个从 2015 年一路维护到现在的小工具，就想帮你把该记的事都记住。\n\n'
+            '直接说一句话就能创建提醒，比如“明天上午10点提醒我开会”，到点准时通知你。\n\n'
+            '觉得还不错的话，欢迎把微定时推荐给亲朋好友，也欢迎各种反馈\U0001F91D\n\n'
+            'PS 微定时完全开源，代码都在<a href="https://github.com/polyrabbit/WeCron">\U0001F449这里</a>，'
+            '如果它帮到了你，欢迎去点个 Star 支持一下~'
             % self.user.get_full_name()
         )
 
@@ -225,8 +245,10 @@ class WechatMessage(object):
             elif not next_run_found:
                 next_run_found = True
                 emoji = '\U0001F51C'  # Soon
+            # A title may wrap, keep every reminder on one line so the reply can be cut between them
             remind_text_list.append('%s %s - %s' %
-                                    (emoji, rem.local_time_string('G:i'), rem.link(rem.title())))
+                                    (emoji, rem.local_time_string('G:i'),
+                                     rem.link(' '.join(rem.title().split()))))
         return remind_text_list
 
 

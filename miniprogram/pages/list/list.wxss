@@ -1,3 +1,5 @@
+@import "../../styles/list-item.wxss";
+
 .page {
   height: 100vh;
   display: flex;
@@ -8,9 +10,91 @@
   height: 0;
 }
 
+/* Lines up with the avatars and titles of the reminds below */
+.create-row {
+  display: flex;
+  align-items: center;
+  min-height: 104rpx;
+  padding: 16rpx 32rpx;
+  box-sizing: border-box;
+  background-color: var(--card);
+  border-bottom: 1rpx solid var(--border);
+}
+.create-icon {
+  width: 80rpx;
+  display: flex;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.create-plus {
+  width: 52rpx;
+  height: 52rpx;
+  border-radius: 50%;
+  background-color: var(--positive-soft);
+  color: var(--positive);
+  font-size: 40rpx;
+  line-height: 50rpx;
+  text-align: center;
+}
+.create-text {
+  flex: 1;
+  margin-left: 32rpx;
+  font-size: 30rpx;
+  color: var(--positive);
+}
+
+/* Shown while there are earlier reminds, so loading them doesn't depend on discovering the pull gesture */
+.earlier {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16rpx 0;
+  font-size: 24rpx;
+  color: var(--text-placeholder);
+}
+.earlier-hover {
+  color: var(--text-light);
+}
+.earlier-arrow {
+  width: 24rpx;
+  height: 24rpx;
+  margin-right: 8rpx;
+  transform: rotate(-90deg);
+}
+
+.empty-state {
+  padding: 96rpx 32rpx;
+  text-align: center;
+}
+.empty-title {
+  margin-bottom: 20rpx;
+  font-size: 32rpx;
+  color: var(--text);
+}
+.empty-desc {
+  font-size: 28rpx;
+  line-height: 1.8;
+  color: var(--text-light);
+}
+.empty-action {
+  display: inline-block;
+  margin-top: 40rpx;
+  padding: 0 40rpx;
+  border-radius: 12rpx;
+  background-color: var(--positive-soft);
+  color: var(--positive);
+  font-size: 28rpx;
+  line-height: 76rpx;
+}
+.empty-action-hover {
+  opacity: 0.8;
+}
+
 /* As tall as the refresher threshold in list.js */
 .refresher {
   height: 50px;
+  /* Matches the refresher-background in list.js, which paints whatever the slot doesn't cover */
+  background-color: var(--bg);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -26,14 +110,6 @@
 }
 .refresher-arrow-up {
   transform: rotate(-90deg);
-}
-
-.pull-hint {
-  text-align: center;
-  font-size: 24rpx;
-  color: var(--text-placeholder);
-  padding: 12rpx 0;
-  background-color: var(--divider-bg);
 }
 
 .swipe-cell {
@@ -60,70 +136,11 @@
   visibility: visible;
 }
 
-.item {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  padding: 24rpx 32rpx;
-  min-height: 144rpx;
-  box-sizing: border-box;
-  background-color: #fff;
-  border-bottom: 1rpx solid var(--border);
-}
 .swipe-cell:last-child .item {
   border-bottom: none;
 }
 .item-animated {
   transition: transform 0.2s ease-out;
-}
-.item-hover {
-  background-color: #f0f0f0;
-}
-
-.item-body {
-  flex: 1;
-  min-width: 0;
-  margin-left: 32rpx;
-}
-.item-title {
-  font-size: 32rpx;
-  color: #444;
-  margin-bottom: 4rpx;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.item-sub {
-  font-size: 28rpx;
-  color: var(--text-light);
-  display: flex;
-  align-items: center;
-}
-
-.tag {
-  margin-left: 16rpx;
-  padding: 0 10rpx;
-  font-size: 22rpx;
-  line-height: 34rpx;
-  border-radius: 6rpx;
-  color: var(--positive);
-  background-color: rgba(56, 126, 245, 0.1);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 260rpx;
-}
-.tag-shared {
-  color: #b78a2b;
-  background-color: rgba(255, 201, 0, 0.15);
-}
-
-.chevron {
-  width: 36rpx;
-  height: 36rpx;
-  margin-left: 16rpx;
-  flex-shrink: 0;
 }
 
 .hint-end {

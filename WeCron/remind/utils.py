@@ -5,6 +5,7 @@ from urllib.parse import urljoin
 from django.conf import settings
 from django.core.cache import cache
 from django.utils import timezone
+from django.utils.html import escape
 from common import wechat_client
 
 
@@ -16,8 +17,11 @@ WEB_SETTINGS_URL = urljoin(settings.HOST_NAME, '/reminds/#/settings')
 
 def miniapp_link(text, page, url):
     """A link in text messages that opens a page of the mini program, url is for WeChat versions that can't"""
-    return '<a href="%s" data-miniprogram-appid="%s" data-miniprogram-path="%s">%s</a>' % (
-        url, settings.WX_MINIAPP_APPID, page, text)
+    mini_program = ''
+    if settings.WX_MINIAPP_APPID:
+        mini_program = ' data-miniprogram-appid="%s" data-miniprogram-path="%s"' % (
+            escape(settings.WX_MINIAPP_APPID), escape(page))
+    return '<a href="%s"%s>%s</a>' % (escape(url), mini_program, escape(text))
 
 
 def delta2dict( delta ):
