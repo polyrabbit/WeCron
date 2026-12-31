@@ -21,7 +21,7 @@ Page({
     refresherThreshold: REFRESHER_THRESHOLD,
     // Pulled past the threshold, releasing loads
     pullReady: false,
-    loadingNext: false
+    nextState: 'idle'
   },
 
   reminds: [],
@@ -53,6 +53,7 @@ Page({
     app.globalData.listDirty = false;
     const generation = ++this.generation;
     this.reloading = true;
+    this.setData({ nextState: 'idle' });
     return api.getList(null, { silent })
       .then((page) => {
         if (generation !== this.generation) return;
@@ -80,7 +81,7 @@ Page({
     const reminds = this.reminds.map((r) => Object.assign({}, r, {
       timeText: fmt.formatTime(r.time),
       avatar: fmt.avatar(r.owner.headimgurl),
-      repeatText: fmt.getRepeat(r.repeat) ? fmt.formatRepeat(r.repeat) : '',
+      repeatText: r.repeat_text || (fmt.getRepeat(r.rule) ? fmt.formatRepeat(r.rule) : ''),
       isOwner: r.owner.id === userID,
       ownerName: nameOf(r.owner, r.owner.id === userID, '好友'),
       offset: 0
@@ -145,21 +146,26 @@ Page({
   },
 
   onScrollToLower() {
-    // The cursor belongs to the list being replaced
-    if (!this.nextUrl || this.data.loadingNext || this.reloading) return;
+    // After a failure, wait for an explicit retry instead of looping at the bottom.
+    if (this.data.nextState === 'idle') this.loadNext();
+  },
+
+  loadNext() {
+    if (!this.nextUrl || this.reloading || this.data.failed || this.data.nextState === 'loading') return;
     const generation = this.generation;
-    this.setData({ loadingNext: true });
-    api.getList(this.nextUrl)
+    this.setData({ nextState: 'loading' });
+    return api.getList(this.nextUrl, { silent: true })
       .then((page) => {
         if (generation !== this.generation) return;
         this.reminds = this.reminds.concat(page.results);
         this.nextUrl = page.next || null;
         this.render();
+        this.setData({ nextState: 'idle' });
       })
-      .catch(() => {
-        // Keep the cursor, scrolling down again retries
-      })
-      .finally(() => this.setData({ loadingNext: false }));
+      .catch((err) => {
+        if (generation !== this.generation) return;
+        this.setData({ nextState: 'failed', notSubscribed: err.code === 'not_subscribed' });
+      });
   },
 
   findRemind(id) {

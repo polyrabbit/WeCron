@@ -16,7 +16,7 @@ from wechatpy.utils import random_string
 from common import wechat_client
 from remind.models import Remind
 from wechat_user.backends import SubscribedTokenAuthentication, authorize_url
-from remind.serializers import RemindSerializer
+from remind.serializers import RemindSerializer, LegacyRemindSerializer
 from remind.signals import participant_modified
 from remind.utils import get_qrcode_url
 from remind.share_post import draw_post
@@ -29,6 +29,8 @@ class IndexView(TemplateView):
     
     def get_context_data(self, **kwargs):
         ctx = super(IndexView, self).get_context_data(**kwargs)
+        # WeChat's mini program web-view blocks third-party iframes created by AdSense.
+        ctx['show_ads'] = self.request.GET.get('from') != 'miniprogram'
         timestamp = time.time()
         nonce_str = random_string(32)
         ticket = wechat_client.jsapi.get_jsapi_ticket()
@@ -115,6 +117,11 @@ class RemindViewSet(WWWAuthenticateHeaderMixIn, viewsets.ModelViewSet):
             participant_modified.send(sender=instance, participant=user, add=False)
         else:
             self.permission_denied(self.request, message=u'Unauthorized!')
+
+
+# TODO: remove with the legacy miniapp API once the new miniapp is released.
+class LegacyRemindViewSet(RemindViewSet):
+    serializer_class = LegacyRemindSerializer
 
 
 def media_proxy(request, media_id):

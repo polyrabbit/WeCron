@@ -143,6 +143,9 @@
   transition: transform 0.2s ease-out;
 }
 
+.load-more {
+  color: var(--positive);
+}
 .hint-end {
   color: var(--text-placeholder);
   font-size: 24rpx;

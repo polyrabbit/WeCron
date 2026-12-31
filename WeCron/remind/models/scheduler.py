@@ -38,7 +38,7 @@ class RemindScheduler(BackgroundScheduler):
                             rem.notify_users()
                         finally:
                             rem.done = True
-                            rem.save()
+                            rem.save(update_fields=['done', 'time', 'notify_time'])
                 # A separate transaction locking in the same notify_time order, so two workers won't deadlock
                 with transaction.atomic():
                     self.reschedule_missed(now - grace_time)
@@ -64,9 +64,18 @@ class RemindScheduler(BackgroundScheduler):
         """Repeating reminds missed during downtime would never fire again, move them to the next occurrence"""
         since = self._swept_until or until - self.MISSED_LOOKBACK
         missed = Remind.objects.select_for_update().filter(
-            done=False, notify_time__gte=since, notify_time__lt=until).exclude(repeat={}).order_by('notify_time')
+            done=False, notify_time__gte=since, notify_time__lt=until).exclude(rule={}).order_by('notify_time')
         for rem in missed:
             if rem.has_repeat():
-                rem.save()  # the pre_save hook skips the missed occurrences without notifying
-                logger.info('Rescheduled missed remind %s to %s', rem.pk.hex, rem.notify_time.isoformat())
+                # Advance directly, saving would now skip rescheduling because the schedule itself did not change
+                changed = rem.reschedule()
+                if not changed and not rem.done:
+                    logger.warning('Failed to reschedule missed remind %s', rem.pk.hex)
+                    continue
+                Remind.objects.filter(pk=rem.pk).update(
+                    time=rem.time, notify_time=rem.notify_time, done=rem.done)
+                if rem.done:
+                    logger.warning('Stopped missed remind %s: no next occurrence', rem.pk.hex)
+                else:
+                    logger.info('Rescheduled missed remind %s to %s', rem.pk.hex, rem.notify_time.isoformat())
         self._swept_until = until

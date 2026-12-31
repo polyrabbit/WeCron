@@ -15,9 +15,14 @@ class Migration(migrations.Migration):
             name='done',
             field=models.BooleanField(choices=[(False, '未发送'), (True, '已发送')], default=False, null=True, verbose_name='状态'),
         ),
+        migrations.RenameField(
+            model_name='remind',
+            old_name='repeat',
+            new_name='rule',
+        ),
         migrations.AlterField(
             model_name='remind',
-            name='repeat',
-            field=models.JSONField(default=dict, verbose_name='重复'),
+            name='rule',
+            field=models.JSONField(default=dict, verbose_name='重复规则'),
         ),
     ]

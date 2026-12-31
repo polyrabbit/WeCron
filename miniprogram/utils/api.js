@@ -196,7 +196,7 @@ function confirmRemove(id, isOwner) {
     confirmColor: theme.colors().positive,
     success: (res) => resolve(res.confirm),
     fail: () => resolve(false)
-  })).then((confirmed) => confirmed && request({ url: '/reminds/api/' + id + '/', method: 'DELETE' }).then(() => {
+  })).then((confirmed) => confirmed && request({ url: '/reminds/api/v2/' + id + '/', method: 'DELETE' }).then(() => {
     wx.showToast({ title: isOwner ? '删除成功' : '已退出' });
     return true;
   }));
@@ -207,10 +207,10 @@ module.exports = {
   // Recheck with WeChat rather than accepting a cached token. The guide owns feedback.
   checkSubscription: login,
   confirmRemove,
-  getList: (url, options) => request(Object.assign({ url: url || '/reminds/api/', subscriptionGuide: true }, options)),
-  get: (id, options) => request(Object.assign({ url: '/reminds/api/' + id + '/', subscriptionGuide: true }, options)),
-  update: (id, payload) => request({ url: '/reminds/api/' + id + '/', method: 'PATCH', data: payload }),
-  subscribe: (id) => request({ url: '/reminds/api/' + id + '/subscribe/', method: 'POST' }),
+  getList: (url, options) => request(Object.assign({ url: url || '/reminds/api/v2/', subscriptionGuide: true }, options)),
+  get: (id, options) => request(Object.assign({ url: '/reminds/api/v2/' + id + '/', subscriptionGuide: true }, options)),
+  update: (id, payload) => request({ url: '/reminds/api/v2/' + id + '/', method: 'PATCH', data: payload }),
+  subscribe: (id) => request({ url: '/reminds/api/v2/' + id + '/subscribe/', method: 'POST' }),
   getProfile: (options) => request(Object.assign({ url: '/profile/api/', subscriptionGuide: true }, options)),
   updateProfile: (payload) => request({ url: '/profile/api/', method: 'PATCH', data: payload })
 };

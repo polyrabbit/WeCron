@@ -2,21 +2,22 @@
 import logging
 import uuid
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timezone as dt_timezone
 from urllib.parse import urljoin
 
-from dateutil.relativedelta import relativedelta
 from django.db import models, transaction
 from django.db.models import F, Func, Value
 from django.urls import reverse
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.utils.timezone import localtime, now, timedelta
+from django.utils.timezone import localtime, now, timedelta, override, get_current_timezone
 from django.utils.html import escape
 from django.utils.formats import date_format
 from django.contrib.postgres.fields import ArrayField
 from django.db.models.signals import pre_save
 from django.dispatch import receiver
 from common import wechat_client
+from remind.schedule import ScheduleRule
 from remind.utils import nature_time, miniapp_link, MINIAPP_SETTINGS_PAGE, WEB_SETTINGS_URL
 from remind.signals import participant_modified
 from wechatpy import WeChatException
@@ -29,8 +30,16 @@ REPEAT_KEY_MONTH = 'month'
 REPEAT_KEY_DAY = 'day'
 REPEAT_KEY_WEEK = 'week'
 REPEAT_KEY_HOUR = 'hour'
-REPEAT_KEY_MINUTE = 'minute'
-repeat_keys = (REPEAT_KEY_YEAR, REPEAT_KEY_MONTH, REPEAT_KEY_DAY, REPEAT_KEY_WEEK, REPEAT_KEY_HOUR, REPEAT_KEY_MINUTE)
+
+# Reminders set for the same round minute wake up together; spread them over this many seconds
+JITTER_SECONDS = 60
+
+
+def notify_jitter(time, pk):
+    # Spread reminders set on whole minutes, second-precision countdowns stay exact
+    if time.second or time.microsecond:
+        return timedelta(0)
+    return timedelta(seconds=uuid.UUID(str(pk)).int % JITTER_SECONDS)
 
 
 class Remind(models.Model):
@@ -46,9 +55,7 @@ class Remind(models.Model):
     event = models.TextField('提醒事件', default='', blank=True, null=True)
     media_id = models.URLField('语音消息媒体id', max_length=120, blank=True, null=True)
     external_url = models.URLField('外部链接地址', max_length=120, blank=True, null=True)
-    # year, month, day, week, hour, minute
-    # repeat = ArrayField(models.IntegerField(), size=5, verbose_name='重复', default=list)
-    repeat = models.JSONField(verbose_name='重复', default=dict)
+    rule = models.JSONField(verbose_name='重复规则', default=dict)
     owner = models.ForeignKey(settings.AUTH_USER_MODEL, verbose_name='创建者',
                               related_name='time_reminds_created', on_delete=models.DO_NOTHING)
     # participants = models.ManyToManyField('wechat_user.WechatUser', verbose_name='订阅者',
@@ -111,48 +118,50 @@ class Remind(models.Model):
         if not user.subscribe:
             logger.info('User %s has unsubscribed, skip sending notification' % name)
             return
-        user.activate_timezone()
-        mini_program = None
-        if not self.external_url and settings.WX_MINIAPP_APPID:
-            mini_program = {'appid': settings.WX_MINIAPP_APPID, 'pagepath': self.get_miniapp_page()}
-        # Prepare all parameters, in case they get modified when sending message asyncly
-        # TODO: test those parameters
-        message_params = {
-            'user_id': uid,
-            'template_id': '4Az0yqszw8TBJE9hLhjghZ4aA8HwYXM_VVr62wLnTUo',
-            'url': self.get_absolute_url(full=True),
-            'mini_program': mini_program,
-            'data': {
-                "first": {
-                    "value": '\U0001F552 %s' % self.title(),
-                    "color": "#459ae9"
+        # Keep the user's timezone only while formatting, the scheduler thread must not inherit it
+        with override(user.get_timezone()):
+            mini_program = None
+            if not self.external_url and settings.WX_MINIAPP_APPID:
+                mini_program = {'appid': settings.WX_MINIAPP_APPID, 'pagepath': self.get_miniapp_page()}
+            # Prepare all parameters, in case they get modified when sending message asyncly
+            # TODO: test those parameters
+            repeat_text = self.get_repeat_text() if self.has_repeat() else None
+            message_params = {
+                'user_id': uid,
+                'template_id': '4Az0yqszw8TBJE9hLhjghZ4aA8HwYXM_VVr62wLnTUo',
+                'url': self.get_absolute_url(full=True),
+                'mini_program': mini_program,
+                'data': {
+                    "first": {
+                        "value": '\U0001F552 %s' % self.title(),
+                        "color": "#459ae9"
+                    },
+                    "keyword1": {
+                        "value": self.desc,
+                    },
+                    "keyword2": {
+                        "value": self.local_time_string('Y/n/d(D) G:i'),
+                    },
+                    "remark": {
+                        "value": "提醒时间：" + self.nature_time_defer()
+                                 + (('\n重复周期：' + repeat_text) if repeat_text else '')
+                                 + '\n\n点击详情可编辑本提醒',
+                    }
                 },
-                "keyword1": {
-                    "value": self.desc,
-                },
-                "keyword2": {
-                    "value": self.local_time_string('Y/n/d(D) G:i'),
-                },
-                "remark": {
-                    "value": "提醒时间：" + self.nature_time_defer()
-                             + (('\n重复周期：' + self.get_repeat_text()) if self.has_repeat() else '')
-                             + '\n\n点击详情可编辑本提醒',
-                }
-            },
 
-        }
-        if user.last_message_time and now() - user.last_message_time < timedelta(hours=48):
-            raw_text = '\U0001F552 %s\n\n备注：%s\n时间：%s\n提醒：%s\n%s\n%s' % (
-                self.title(),
-                self.desc,
-                self.local_time_string('Y/n/d(D) G:i'),
-                self.nature_time_defer(),
-                ('重复：' + self.get_repeat_text() + '\n') if self.has_repeat() else '',
-                self.link('详情'))
-            message_params['raw_text'] = raw_text
-        # Send only after the scheduler commits, a rolled back batch would otherwise be sent again on retry
-        transaction.on_commit(lambda: notify_executor.submit(self.send_template_message, message_params, self.desc, user),
-                              robust=True)
+            }
+            if user.last_message_time and now() - user.last_message_time < timedelta(hours=48):
+                raw_text = '\U0001F552 %s\n\n备注：%s\n时间：%s\n提醒：%s\n%s\n%s' % (
+                    self.title(),
+                    self.desc,
+                    self.local_time_string('Y/n/d(D) G:i'),
+                    self.nature_time_defer(),
+                    ('重复：' + repeat_text + '\n') if repeat_text else '',
+                    self.link('详情'))
+                message_params['raw_text'] = raw_text
+            # Send only after the scheduler commits, a rolled back batch would otherwise be sent again on retry
+            transaction.on_commit(lambda: notify_executor.submit(self.send_template_message, message_params, self.desc, user),
+                                  robust=True)
 
     def send_template_message(self, message_params, desc, user):
         uname = user.get_full_name()
@@ -196,27 +205,21 @@ class Remind(models.Model):
         return self.update_participants(Remind.objects.filter(participants__contains=[uid]), 'array_remove', uid)
 
     def has_repeat(self):
-        if not self.repeat:
-            return False
-        has_positive = False
-        for key in self.repeat:
-            if self.repeat[key] > 0:
-                has_positive = True
-                break
-        return has_positive
+        return isinstance(self.rule, dict) and bool(self.rule)
 
     def get_repeat_text(self):
-        # TODO: we don't support hour and minute now
-        repeat_chinese_names = {REPEAT_KEY_YEAR: '年', REPEAT_KEY_MONTH: '月', REPEAT_KEY_DAY: '天',
-                                REPEAT_KEY_WEEK: '周', REPEAT_KEY_HOUR: '小时', REPEAT_KEY_MINUTE: '分钟'}
-        for key in self.repeat:
-            if key not in repeat_chinese_names:
-                continue
-            repeat_count = self.repeat[key]
-            if repeat_count:
-                # First one wins
-                return '每%s%s' % (
-                    '' if repeat_count == 1 else repeat_count, repeat_chinese_names[key])
+        if not isinstance(self.rule, dict) or not self.rule:
+            return None
+        try:
+            return ScheduleRule.from_dict(self.rule).repeat_text()
+        except ValueError:
+            logger.warning('Invalid repeat rule for remind %s: %r', self.pk, self.rule)
+            return None
+
+    def _timezone(self):
+        if self.owner_id:
+            return self.owner.get_timezone()
+        return get_current_timezone()
 
     def reschedule(self, _now=None):
         # This method is idempotent
@@ -225,37 +228,37 @@ class Remind(models.Model):
         if _now is None:
             _now = now()
         self.update_notify_time()
-        if _now < self.notify_time:
+        # A sent occurrence is consumed even if its recomputed notify time is still ahead (legacy rows, jitter)
+        sent = self.done
+        if not sent and _now < self.notify_time:
             return False
-        self.repeat.pop(REPEAT_KEY_MINUTE, None)  # No repeat every minute
-        delta_params_map = {REPEAT_KEY_YEAR: 'years', REPEAT_KEY_MONTH: 'months', REPEAT_KEY_DAY: 'days',
-                            REPEAT_KEY_WEEK: 'weeks', REPEAT_KEY_HOUR: 'hours', REPEAT_KEY_MINUTE: 'minutes'}
-        delta = {}
-        for key in self.repeat:
-            if key in delta_params_map:
-                delta[delta_params_map[key]] = self.repeat[key]
-
-        ORIGINAL_DAY = 'original_day'
+        try:
+            rule = ScheduleRule.from_dict(self.rule)
+        except ValueError:
+            logger.warning('Invalid repeat rule for remind %s: %r', self.pk, self.rule)
+            return False
+        tz = self._timezone()
         last_notify_time = self.notify_time
-        original_day = self.repeat.get(ORIGINAL_DAY, last_notify_time.day)
-        while self.notify_time <= _now:
-            self.time += relativedelta(**delta)
-            # fix monthly edge case
-            if REPEAT_KEY_MONTH in self.repeat and self.time.day != original_day:
-                try:
-                    self.time = self.time.replace(day=original_day)
-                except ValueError:
-                    # the day field is out of range for the current month, e.g., 30th in February
-                    self.repeat[ORIGINAL_DAY] = original_day
+        while sent or self.notify_time <= _now:
+            sent = False
+            next_time = rule.next_after(self.time, tz)
+            if next_time is None:
+                self.done = True
+                logger.warning('Stopped remind %s: no next occurrence for %s', self.pk, self.rule)
+                return False
+            self.time = next_time
             self.update_notify_time()
             if self.notify_time <= last_notify_time:
                 logger.warning('Dead loop when rescheduling %s', self)
                 return False
+            last_notify_time = self.notify_time
+        self.done = False
         return True
 
     def update_notify_time(self):
-        # This method is idempotent
-        self.notify_time = self.time + timedelta(minutes=self.defer)
+        # This method is idempotent; add from UTC so DST gaps cannot shift the offset
+        utc_time = self.time.astimezone(dt_timezone.utc)
+        self.notify_time = utc_time + timedelta(minutes=self.defer) + notify_jitter(self.time, self.pk)
 
     def subscribed_by(self, user):
         return self.owner_id == user.pk or user.pk in self.participants
@@ -278,6 +281,7 @@ class Remind(models.Model):
             return '<a href="%s">%s</a>' % (escape(self.external_url), escape(text))
         return miniapp_link(text, self.get_miniapp_page(), self.get_absolute_url(True))
 
+    # TODO: remove with the legacy miniapp API (remind-detail is the v1 route).
     def get_api_endpoint(self):
         return reverse('remind-detail', kwargs={'pk': self.pk.hex})
 
@@ -288,8 +292,18 @@ class Remind(models.Model):
 
 @receiver(pre_save, sender=Remind, dispatch_uid='update-notify-time')
 def update_notify_time(instance, **kwargs):
-    if instance.reschedule():
-        instance.done = False
+    # Editing text must not move a due remind past its notification, only schedule changes may
+    update_fields = kwargs.get('update_fields')
+    if update_fields is not None:
+        changed = any(field in update_fields for field in ('time', 'rule', 'defer', 'done'))
+    elif instance._state.adding:
+        changed = True
+    else:
+        old = Remind.objects.filter(pk=instance.pk).values('time', 'rule', 'defer', 'done').first()
+        changed = old is not None and any(old[field] != getattr(instance, field)
+                                          for field in old)
+    if changed:
+        instance.reschedule()
     instance.update_notify_time()
 
 

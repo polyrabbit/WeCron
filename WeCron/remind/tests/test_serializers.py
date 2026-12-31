@@ -9,6 +9,7 @@ from httmock import urlmatch, response, HTTMock
 from common.tests import access_token_mock
 from remind.serializers import RemindSerializer, TimestampField
 from remind.models import Remind
+from remind.models.remind import notify_jitter
 
 
 @urlmatch(netloc=r'(.*\.)?api\.weixin\.qq\.com$', path='.*qrcode/create')
@@ -46,7 +47,7 @@ class RemindSerializerTestCase(TestCase):
         serializer.save()
         self.assertFalse(self.r.done)
         self.assertEqual(self.r.defer, -2*60)
-        self.assertEqual(self.r.notify_time, self.r.time+timedelta(minutes=self.r.defer))
+        self.assertEqual(self.r.notify_time, self.r.time+timedelta(minutes=self.r.defer)+notify_jitter(self.r.time, self.r.pk))
 
         update_data['defer'] = 2*24*60
         serializer = RemindSerializer(data=update_data, instance=self.r, partial=True)

@@ -3,6 +3,7 @@
     "pages/list/list",
     "pages/settings/settings",
     "pages/detail/detail",
+    "pages/webview/webview",
     "pages/demo/demo"
   ],
   "window": {

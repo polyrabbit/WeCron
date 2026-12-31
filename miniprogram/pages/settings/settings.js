@@ -14,6 +14,7 @@ Page({
     failed: false,
     avatar: '',
     nickname: '',
+    nicknameState: wx.requirePrivacyAuthorize ? 'consent' : 'ready',
     hasMorningGreeting: false,
     notifySubscription: true,
     timezoneLabels: TIMEZONES.map((t) => t.label),
@@ -24,6 +25,14 @@ Page({
   onLoad() {
     // A native switch takes its colour as an attribute, not from CSS
     this.unwatchTheme = theme.watch(({ positive }) => this.setData({ switchColor: positive }));
+    // Without consent WeChat silently treats a nickname input as a plain text field.
+    if (wx.getPrivacySetting) {
+      wx.getPrivacySetting({
+        success: ({ needAuthorization }) => {
+          if (!needAuthorization && this.data.nicknameState === 'consent') this.setData({ nicknameState: 'ready' });
+        }
+      });
+    }
     this.load();
   },
 
@@ -32,6 +41,13 @@ Page({
   },
 
   onShow() {
+    if (this.fromWebview) {
+      this.fromWebview = false;
+      this.load();
+      app.globalData.listDirty = true;
+      app.globalData.currentRemind = null;
+      return;
+    }
     // A failed first load would otherwise leave the page empty forever
     if (!this.data.profile && !this.data.notSubscribed && !this.loading) this.load();
   },
@@ -97,12 +113,32 @@ Page({
     return this.pending;
   },
 
+  authorizeNickname() {
+    wx.requirePrivacyAuthorize({
+      success: () => this.setData({ nicknameState: 'ready' }, () => this.onNicknameFocus()),
+      fail: () => wx.showToast({ title: '未获授权，无法使用微信昵称', icon: 'none' })
+    });
+  },
+
+  onNicknameFocus() {
+    this.setData({ nicknameState: 'editing' });
+  },
+
   // WeChat reviews the nickname input after blur and clears it if rejected, only what passed is saved.
   // A review result can't tell which value it was for, so any edit while one is pending voids it.
   onNicknameBlur(e) {
-    const value = e.detail.value.trim();
+    this.setData({ nicknameState: 'ready' });
     if (this.reviewing !== undefined) this.uncertain = true;
-    if (value && value !== this.confirmed.nickname) this.reviewing = value;
+    const { nickname } = this.data;
+    if (e.detail.value === nickname) return;
+
+    const value = e.detail.value.trim();
+    if (!value || value === nickname.trim()) {
+      // Restore the displayed name even if clearing the field produces no review event.
+      this.setData({ nickname });
+      return;
+    }
+    this.reviewing = value;
   },
 
   onNicknameInput() {
@@ -114,11 +150,12 @@ Page({
     const uncertain = this.uncertain;
     this.reviewing = undefined;
     this.uncertain = false;
-    if (!e.detail.pass || uncertain || value === undefined) {
-      this.setData({ nickname: this.confirmed.nickname });
-      if (!e.detail.pass) wx.showToast({ title: '昵称未通过审核', icon: 'none' });
+    if (!e.detail.pass || uncertain) {
+      this.setData({ nickname: this.data.nickname });
+      if (!e.detail.pass && value !== undefined) wx.showToast({ title: '昵称未通过审核', icon: 'none' });
       return;
     }
+    if (value === undefined) return;
     this.save('nickname', value, { nickname: value }).then((saved) => {
       if (!saved) return;
       // The list shows the nickname on every remind, it may already be on screen
@@ -133,6 +170,11 @@ Page({
     openProfile();
   },
 
+  openWeb() {
+    this.fromWebview = true;
+    wx.navigateTo({ url: '/pages/webview/webview' });
+  },
+
   onMorningGreetingChange(e) {
     const on = e.detail.value;
     this.save('hasMorningGreeting', on, { morning_greeting: on ? (this.lastGreetingTime || '08:00') : null });
@@ -145,6 +187,10 @@ Page({
 
   onTimezoneChange(e) {
     const index = Number(e.detail.value);
-    this.save('timezoneIndex', index, { timezone: TIMEZONES[index].value });
+    this.save('timezoneIndex', index, { timezone: TIMEZONES[index].value }).then((saved) => {
+      if (!saved) return;
+      app.globalData.listDirty = true;
+      app.globalData.currentRemind = null;
+    });
   }
 });

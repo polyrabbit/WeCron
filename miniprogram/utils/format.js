@@ -1,7 +1,7 @@
 const WEEKDAYS = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
 
 // Ordered as shown in the picker
-const REPEAT_NAMES = { year: '年', month: '月', day: '天', week: '周', hour: '小时', minute: '分钟' };
+const REPEAT_NAMES = { year: '年', month: '月', day: '天', week: '周', hour: '小时' };
 
 const DEFER_UNITS = [
   { label: '分钟', value: 1 },
@@ -55,18 +55,16 @@ function groupByDate(reminds) {
   return groups.sort((a, b) => a.reminds[0].time - b.reminds[0].time);
 }
 
-// The first non-zero key wins
-function getRepeat(repeat) {
-  repeat = repeat || {};
-  for (const key in repeat) {
-    if (REPEAT_NAMES[key] && repeat[key]) return { key, count: repeat[key] };
-  }
-  return null;
+function getRepeat(rule) {
+  rule = rule || {};
+  if (!rule.every) return null;
+  const key = rule.unit;
+  return REPEAT_NAMES[key] ? { key, count: rule.every } : null;
 }
 
-function formatRepeat(repeat) {
-  const r = getRepeat(repeat);
-  return r ? '每' + r.count + REPEAT_NAMES[r.key] : '不重复';
+function formatRepeat(rule) {
+  const r = getRepeat(rule);
+  return r ? '每' + (r.count === 1 ? '' : r.count) + REPEAT_NAMES[r.key] : '不重复';
 }
 
 // The largest unit dividing the deferred minutes, null when there is no defer

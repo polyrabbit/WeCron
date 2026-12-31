@@ -1,5 +1,5 @@
 .page-body {
-  padding-bottom: calc(140rpx + env(safe-area-inset-bottom));
+  height: calc(100vh - 112rpx - env(safe-area-inset-bottom));
 }
 
 .title-box {
@@ -46,23 +46,19 @@
 .row-top .row-icon {
   margin-top: 2rpx;
 }
-.row-picker {
-  flex: 1;
+.clock-row {
+  display: flex;
+  justify-content: space-between;
 }
+.row-picker,
 .row-label {
   flex: 1;
-  color: var(--text);
-}
-.row-value {
-  color: var(--text);
 }
 .row-right {
   color: var(--text-light);
 }
 .row-time {
-  padding-left: 32rpx;
   font-size: 34rpx;
-  color: var(--positive);
 }
 .row-chevron {
   width: 32rpx;
@@ -85,6 +81,7 @@
   min-height: 132rpx;
   font-size: 32rpx;
   line-height: 1.5;
+  word-break: break-all;
   /* CSS variables are not inherited by the native textarea, so the dark colors are spelled out */
   color: #444;
   white-space: pre-wrap;
@@ -151,7 +148,8 @@
 .action-button::after {
   border: none;
 }
-.save-icon {
+.save-icon,
+.subscribe-icon {
   width: 44rpx;
   height: 44rpx;
   margin-bottom: 6rpx;
@@ -165,7 +163,12 @@
   width: 30rpx;
   height: 30rpx;
 }
-.save-active {
+.subscribe-icon {
+  color: #fff;
+  font-size: 36rpx;
+}
+.save-active,
+.subscribe-icon {
   background-color: var(--positive-bg);
 }
 .positive {

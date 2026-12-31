@@ -7,28 +7,30 @@
 
 <block wx:elif="{{profile}}">
   <view class="profile">
-    <avatar class="profile-avatar" src="{{avatar}}" name="{{nickname}}" uid="{{profile.id}}" size="112" />
-    <view class="profile-name">{{nickname || '未设置昵称'}}</view>
+    <avatar class="profile-avatar" src="{{avatar}}" name="{{nickname}}" uid="{{profile.id}}" size="96" />
+    <view wx:if="{{nicknameState === 'consent'}}" class="nickname-input {{nickname ? '' : 'nickname-placeholder'}}"
+          bindtap="authorizeNickname" aria-role="button" aria-label="{{nickname ? '修改昵称' : '设置昵称'}}">
+      {{nickname || '未设置昵称'}}
+    </view>
+    <input wx:else class="nickname-input {{nicknameState === 'editing' ? 'nickname-editing' : ''}}"
+           type="nickname" value="{{nickname}}" maxlength="20" aria-label="昵称"
+           placeholder="{{nicknameState === 'editing' ? '请输入昵称' : '未设置昵称'}}" placeholder-class="nickname-placeholder"
+           focus="{{nicknameState === 'editing'}}" bindfocus="onNicknameFocus" bindblur="onNicknameBlur"
+           bindinput="onNicknameInput" bindnicknamereview="onNicknameReview" />
+    <view wx:if="{{nicknameState !== 'editing'}}" class="nickname-action" aria-hidden="true">
+      <text>{{nickname ? '修改昵称' : '设置昵称'}}</text>
+      <image class="chevron" src="/images/chevron-grey.png" />
+    </view>
   </view>
 
   <view class="item-divider"></view>
 
   <view class="setting">
     <view class="setting-main">
-      <view class="setting-title">昵称</view>
-      <input class="nickname-input" type="nickname" value="{{nickname}}" maxlength="20"
-             placeholder="点击设置" placeholder-class="nickname-placeholder"
-             bindinput="onNicknameInput" bindblur="onNicknameBlur" bindnicknamereview="onNicknameReview" />
-    </view>
-    <view class="setting-desc">会显示在你的头像和分享出去的提醒上。</view>
-  </view>
-
-  <view class="setting">
-    <view class="setting-main">
       <view class="setting-title">早报</view>
       <switch checked="{{hasMorningGreeting}}" color="{{switchColor}}" bindchange="onMorningGreetingChange" />
     </view>
-    <view class="setting-desc">开启后，微定时会在每天早晨推送今天的提醒列表，方便亲们提前做好准备。</view>
+    <view class="setting-desc">每天早晨推送当天的提醒列表</view>
   </view>
 
   <view class="setting">
@@ -36,7 +38,7 @@
       <view class="setting-title">提醒被订阅通知</view>
       <switch checked="{{notifySubscription}}" color="{{switchColor}}" bindchange="onNotifyChange" />
     </view>
-    <view class="setting-desc">开启后，每当有人订阅你分享出去的提醒时，微定时会给你发条通知。</view>
+    <view class="setting-desc">有人订阅你分享的提醒时通知你</view>
   </view>
 
   <picker range="{{timezoneLabels}}" value="{{timezoneIndex}}" bindchange="onTimezoneChange">
@@ -49,7 +51,15 @@
     </view>
   </picker>
 
-  <view class="footer">在公众号<text class="footer-link" bindtap="openAccount">「微定时WeCron」</text>里直接说出你的提醒，例如“明天上午10点提醒我开会”</view>
+  <view class="setting" bindtap="openWeb" hover-class="setting-hover" aria-role="button">
+    <view class="setting-main">
+      <view class="setting-title">网页版提醒列表</view>
+      <view class="setting-value">查看和管理提醒</view>
+      <image class="chevron" src="/images/chevron-grey.png" />
+    </view>
+  </view>
 
   <ad-banner position="settings" />
+
+  <view class="footer">在公众号<text class="footer-link" bindtap="openAccount">「微定时WeCron」</text>里直接说出你的提醒，例如“明天上午10点提醒我开会”</view>
 </block>

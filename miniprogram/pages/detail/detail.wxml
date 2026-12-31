@@ -12,42 +12,62 @@
 </view>
 
 <block wx:elif="{{model}}">
-  <view class="page-body">
+  <!-- Back gestures dismiss the container before leaving the detail page. -->
+  <page-container wx:if="{{!leaving && (modified || saving || showParticipants)}}" show="{{true}}"
+                  overlay="{{false}}" duration="{{0}}" bindafterleave="onBack" />
+  <scroll-view scroll-y class="page-body">
     <view class="title-box">
-      <input class="title-input" value="{{model.title}}" disabled="{{!canEdit}}"
+      <input class="title-input" value="{{model.title}}" disabled="{{!isOwner}}"
              placeholder="请输入提醒内容" placeholder-class="title-placeholder"
              maxlength="100" data-field="title" bindinput="onTextInput" />
-      <view class="owner" wx:if="{{!isOwner}}">来自 {{ownerName}}</view>
+      <view class="owner" wx:if="{{!isOwner}}">来自 {{ownerName}} · 仅创建者可编辑</view>
     </view>
 
     <view class="list">
-      <view class="row">
-        <image class="row-icon" src="/images/clock-grey.png" />
-        <picker class="row-picker" mode="date" value="{{view.date}}" disabled="{{!canEdit}}" bindchange="onDateChange">
-          <view class="row-value">{{view.dateText}}</view>
+      <view class="clock-row">
+        <view wx:if="{{isOwner && lunarRepeat}}" class="row row-picker" bindtap="explainLunarRule"
+              hover-class="row-hover" aria-role="button" aria-label="{{view.dateText}}，查看农历日期说明">
+          <image class="row-icon" src="/images/clock-grey.png" />
+          <text>{{view.dateText}}</text>
+        </view>
+        <picker wx:else class="row-picker" mode="date" value="{{view.date}}" disabled="{{!isOwner}}" bindchange="onDateChange">
+          <view class="row">
+            <image class="row-icon" src="/images/clock-grey.png" />
+            <text>{{view.dateText}}</text>
+          </view>
         </picker>
-        <picker mode="time" value="{{view.time}}" disabled="{{!canEdit}}" bindchange="onTimeChange">
-          <view class="row-value row-time">{{view.time}}</view>
+        <picker mode="time" value="{{view.time}}" disabled="{{!isOwner}}" bindchange="onTimeChange">
+          <view class="row row-time {{isOwner ? 'positive' : ''}}">{{view.time}}</view>
         </picker>
       </view>
 
-      <picker mode="multiSelector" range="{{deferRange}}" value="{{deferIndex}}"
-              disabled="{{!canEdit}}" bindchange="onDeferChange">
+      <picker mode="multiSelector" data-picker="deferPicker" disabled="{{!isOwner}}"
+              range="{{deferPicker.index[0] ? deferPicker.range : onTimeRange}}"
+              value="{{deferPicker.index[0] ? deferPicker.index : [0, 0, 0]}}"
+              bindcolumnchange="onColumnChange" bindcancel="refreshView" bindchange="onDeferChange">
         <view class="row">
           <image class="row-icon" src="/images/bell-grey.png" />
           <view class="row-label">提醒时间</view>
-          <view class="row-value row-right">{{view.defer}}</view>
-          <image wx:if="{{canEdit}}" class="row-chevron" src="/images/chevron-grey.png" />
+          <view class="row-right">{{view.defer}}</view>
+          <image wx:if="{{isOwner}}" class="row-chevron" src="/images/chevron-grey.png" />
         </view>
       </picker>
 
-      <picker mode="multiSelector" range="{{repeatRange}}" value="{{repeatIndex}}"
-              disabled="{{!canEdit}}" bindchange="onRepeatChange">
+      <view wx:if="{{isOwner && lunarRepeat}}" class="row" bindtap="explainLunarRule"
+            hover-class="row-hover" aria-role="button">
+        <image class="row-icon" src="/images/repeat-grey.png" />
+        <view class="row-label">重复周期</view>
+        <view class="row-right">{{view.repeat}}</view>
+      </view>
+      <picker wx:else mode="multiSelector" data-picker="repeatPicker" disabled="{{!isOwner}}"
+              range="{{repeatPicker.index[0] ? repeatPicker.range : noRepeatRange}}"
+              value="{{repeatPicker.index[0] ? repeatPicker.index : [0, 0, 0]}}"
+              bindcolumnchange="onColumnChange" bindcancel="refreshView" bindchange="onRepeatChange">
         <view class="row">
           <image class="row-icon" src="/images/repeat-grey.png" />
           <view class="row-label">重复周期</view>
-          <view class="row-value row-right">{{view.repeat}}</view>
-          <image wx:if="{{canEdit}}" class="row-chevron" src="/images/chevron-grey.png" />
+          <view class="row-right">{{view.repeat}}</view>
+          <image wx:if="{{isOwner}}" class="row-chevron" src="/images/chevron-grey.png" />
         </view>
       </picker>
 
@@ -61,10 +81,10 @@
         <image class="row-chevron" src="/images/chevron-grey.png" />
       </view>
 
-      <view class="row row-top">
+      <view wx:if="{{isOwner || model.desc}}" class="row row-top">
         <image class="row-icon" src="/images/note-grey.png" />
         <!-- A native textarea would cover the popup -->
-        <textarea wx:if="{{!showParticipants}}" class="desc" value="{{model.desc}}" disabled="{{!canEdit}}"
+        <textarea wx:if="{{isOwner && !showParticipants}}" class="desc" value="{{model.desc}}"
                   placeholder="请输入备注(可选)" placeholder-class="desc-placeholder"
                   auto-height maxlength="-1" disable-default-padding data-field="desc" bindinput="onTextInput" />
         <view wx:else class="desc">{{model.desc}}</view>
@@ -72,16 +92,21 @@
     </view>
 
     <ad-banner position="detail" />
-  </view>
+  </scroll-view>
 
   <view class="action-bar">
-    <view class="action" wx:if="{{canEdit}}" bindtap="save" hover-class="{{modified ? 'action-hover' : 'none'}}">
-      <view class="save-icon {{modified ? 'save-active' : ''}}">
+    <view class="action" wx:if="{{isOwner}}" bindtap="save" hover-class="action-hover" aria-role="button">
+      <view class="save-icon {{modified && !saving ? 'save-active' : ''}}">
         <image src="/images/check-white.png" />
       </view>
-      <text class="{{modified ? 'positive' : ''}}">保存</text>
+      <text class="{{modified ? 'positive' : ''}}">{{saving ? '保存中…' : '保存'}}</text>
     </view>
-    <view class="action" bindtap="remove" hover-class="action-hover">
+    <view wx:if="{{canSubscribe}}" class="action positive" bindtap="askToSubscribe"
+          hover-class="action-hover" aria-role="button">
+      <view class="subscribe-icon">+</view>
+      <text>{{subscribing ? '订阅中…' : '订阅'}}</text>
+    </view>
+    <view wx:else class="action" bindtap="remove" hover-class="action-hover">
       <image class="action-icon" src="{{isOwner ? '/images/trash-dark.png' : '/images/quit-dark.png'}}" />
       <text>{{isOwner ? '删除' : '退出'}}</text>
     </view>

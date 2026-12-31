@@ -16,7 +16,9 @@
     <link href="{% static "css/ionic.min.css" %}" rel="stylesheet">
     <link href="{% static "css/remind.css" %}" rel="stylesheet">
 
-    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9393129008813908" crossorigin="anonymous"></script>
+    {% if show_ads %}
+        <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-9393129008813908" crossorigin="anonymous"></script>
+    {% endif %}
     <script src="{% static "js/ionic.bundle.min.js" %}"></script>
     <script src="{% static "js/angular-locale_zh-cn.min.js" %}" defer></script>
     <script src="https://res.wx.qq.com/open/libs/weuijs/1.0.0/weui.min.js" defer></script>
@@ -67,13 +69,7 @@
         });
     </script>
 
-{#    <div style="#}
-{#        bottom: 49px;#}
-{#        position: absolute;#}
-{#        height: 70px;#}
-{#        overflow: hidden;#}
-{#        width: 100%;#}
-{#        z-index: 100;">#}
+    {% if show_ads %}
         <ins class="adsbygoogle"
              style="display:inline-block;width:100%;height:70px"
              data-ad-client="ca-pub-9393129008813908"
@@ -83,6 +79,6 @@
         <script>
             (adsbygoogle = window.adsbygoogle || []).push({});
         </script>
-{#    </div>#}
+    {% endif %}
 </body>
 </html>

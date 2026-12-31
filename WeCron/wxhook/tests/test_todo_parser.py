@@ -282,6 +282,39 @@ class LocalParserTestCase(TestCase):
         self.assertEqual((self.now + relativedelta(days=1)).day, reminder.time.day)
         self.assertEqual(reminder.time.hour, 19)
 
+    def test_parse_weekday_before_clock(self):
+        cases = (
+            (u'周一七点提醒我开会', 7),
+            (u'周一7点提醒我开会', 7),
+            (u'星期一八点提醒我开会', 8),
+            (u'礼拜一9点提醒我开会', 9),
+            (u'下周一10点提醒我开会', 10),
+        )
+        for text, hour in cases:
+            self.setUp()
+            reminder = self.parse(text)
+            self.assertEqual(reminder.title(), '开会')
+            self.assertEqual(reminder.time.isoweekday(), 1)
+            self.assertEqual(reminder.time.hour, hour)
+        self.setUp()
+        reminder = self.parse(u'每周一9点提醒我开会')
+        self.assertEqual(reminder.get_repeat_text(), '每周')
+        self.assertEqual(reminder.time.isoweekday(), 1)
+        self.assertEqual(reminder.time.hour, 9)
+        for text in (u'每周 一 上午9点开会', u'每周１上午9点开会'):
+            self.setUp()
+            reminder = self.parse(text)
+            self.assertEqual(reminder.get_repeat_text(), '每周')
+            self.assertEqual(reminder.time.isoweekday(), 1)
+            self.assertEqual(reminder.time.hour, 9)
+        for text in (u'周八上午9点开会', u'每周9点开会', u'周七早上9点开会'):
+            self.setUp()
+            self.assertRaises(ParseError, self.parse, text)
+        self.setUp()
+        self.assertRaises(ParseError, self.parse, u'每周一至星期 五下午3点开会')
+        self.setUp()
+        self.assertRaises(ParseError, self.parse, u'每周一八月初一提醒我开会')
+
     def test_parse_month_period(self):
         text = '三个月后的早上提醒我写代码'
         reminder = self.parse(text)
@@ -357,7 +390,18 @@ class LocalParserTestCase(TestCase):
     def test_parse_nongli(self):
         for text in ('每年阴历八月初九提醒我生日', '每年农历八月初九提醒我生日'):
             self.setUp()
-            self.assertRaises(ParseError, self.parse, text)
+            reminder = self.parse(text)
+            self.assertEqual(reminder.get_repeat_text(), '每年农历八月初九')
+            self.assertEqual(reminder.rule['date']['month'], 8)
+            self.assertEqual(reminder.rule['date']['day'], 9)
+
+    def test_parse_lunar_new_year_day(self):
+        text = u'每年大年初一七点提醒我领红包'
+        reminder = self.parse(text)
+        self.assertEqual(reminder.title(), '领红包')
+        self.assertEqual(reminder.get_repeat_text(), '每年农历正月初一')
+        self.assertEqual(reminder.rule['date'], {'month': 1, 'day': 1, 'leap': False})
+        self.assertEqual(reminder.rule['clock'], '07:00:00')
 
     def test_parse_repeat_no_need_reschedule(self):
         text = '每月20号提醒我还信用卡'

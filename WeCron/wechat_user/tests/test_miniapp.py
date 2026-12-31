@@ -1,5 +1,6 @@
 # coding: utf-8
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -8,6 +9,7 @@ from httmock import urlmatch, response, HTTMock
 from rest_framework.authtoken.models import Token
 
 from remind.models import Remind
+from remind.schedule import ScheduleRule
 from wechat_user.backends import make_guest
 from wechat_user.miniapp import MiniAppLoginView
 from wechat_user.models import WechatUser
@@ -93,8 +95,10 @@ class MiniAppLoginTestCase(TestCase):
 
     def test_new_time_resets_monthly_original_day(self):
         time = timezone.now() + timezone.timedelta(days=3)
-        remind = Remind.objects.create(time=time, owner=self.user, event='还款',
-                                       repeat={'month': 1, 'original_day': 31})
+        local = timezone.localtime(time)
+        rule = ScheduleRule('solar', 1, 'month', {'day': 31},
+                            local.time().isoformat(), 0, local.date())
+        remind = Remind.objects.create(time=time, owner=self.user, event='还款', rule=rule.to_dict())
         auth = {'HTTP_AUTHORIZATION': 'Token ' + self.login().json()['token']}
         url = reverse('remind-detail', args=(remind.pk.hex,))
 
@@ -102,14 +106,14 @@ class MiniAppLoginTestCase(TestCase):
         same_time = int(time.timestamp()) * 1000
         self.client.patch(url, {'desc': 'x', 'time': same_time}, content_type='application/json', **auth)
         remind.refresh_from_db()
-        self.assertEqual(remind.repeat, {'month': 1, 'original_day': 31})
+        self.assertEqual(remind.rule, rule.to_dict())
 
         new_time = int((time + timezone.timedelta(days=1)).timestamp()) * 1000
         resp = self.client.patch(url, {'time': new_time, 'repeat': {'month': 1, 'original_day': 31}},
                                  content_type='application/json', **auth)
         self.assertEqual(resp.status_code, 200)
         remind.refresh_from_db()
-        self.assertEqual(remind.repeat, {'month': 1})
+        self.assertEqual(remind.rule['date']['day'], timezone.localtime(time + timezone.timedelta(days=1)).day)
 
     def test_unsubscribed_token_rejected(self):
         auth = {'HTTP_AUTHORIZATION': 'Token ' + self.login().json()['token']}

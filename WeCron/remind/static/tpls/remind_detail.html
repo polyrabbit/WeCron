@@ -32,9 +32,14 @@
             </label>
         </div>
         <div class="list">
-            <label class="item item-input no-top-border">
+            <label class="item item-input no-top-border" ng-if="!remindDetailCtrl.isLunar()">
                 <i class="icon ion-ios-clock-outline placeholder-icon"></i>
                 <input type="datetime-local" required ng-disabled="!remindDetailCtrl.canEdit()" placeholder="事件时间" ng-model="remindDetailCtrl.model.time">
+            </label>
+            <label class="item item-input no-top-border" ng-if="remindDetailCtrl.isLunar()">
+                <i class="icon ion-ios-clock-outline placeholder-icon"></i>
+                <span>{{ remindDetailCtrl.model.time | date:'yyyy/M/d' }}</span>
+                <input type="time" ng-disabled="!remindDetailCtrl.canEdit()" ng-model="remindDetailCtrl.model.time">
             </label>
             <label class="item item-input">
                 <i class="icon ion-ios-bell-outline placeholder-icon"></i>
@@ -42,7 +47,7 @@
             </label>
             <label class="item item-input">
                 <i class="icon ion-refresh placeholder-icon"></i>
-                <input type="text" placeholder="重复周期" readonly ng-disabled="!remindDetailCtrl.canEdit()" ng-model="remindDetailCtrl.model.repeat" nature-repeat ng-focus="remindDetailCtrl.showRepeatPicker()">
+                <input type="text" placeholder="重复周期" readonly ng-disabled="!remindDetailCtrl.canEdit()" ng-model="remindDetailCtrl.model.rule" nature-repeat ng-focus="remindDetailCtrl.showRepeatPicker()">
             </label>
             <!-- Should be "ng-show" here, for WeChat will show the first found image when sharing -->
             <label class="item item-input item-participant" ng-click="remindDetailCtrl.showParticipants()">

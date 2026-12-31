@@ -3,9 +3,10 @@ page {
 }
 
 .profile {
+  position: relative;
   display: flex;
   align-items: center;
-  padding: 40rpx 32rpx;
+  padding: 32rpx;
   background-color: var(--positive-bg);
 }
 .profile-avatar {
@@ -13,10 +14,40 @@ page {
   border: 4rpx solid rgba(255, 255, 255, 0.6);
   overflow: hidden;
 }
-.profile-name {
+.nickname-input {
+  flex: 1;
+  min-width: 0;
+  height: 96rpx;
   margin-left: 32rpx;
+  padding-right: 176rpx;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
   font-size: 36rpx;
+  line-height: 96rpx;
   color: #fff;
+}
+.nickname-editing {
+  padding-right: 0;
+}
+.nickname-placeholder {
+  color: rgba(255, 255, 255, 0.8);
+}
+.nickname-action {
+  /* Taps on the label and chevron should land on the native nickname input. */
+  pointer-events: none;
+  position: absolute;
+  right: 32rpx;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  font-size: 28rpx;
+  color: #fff;
+  opacity: 0.85;
+}
+.nickname-action .chevron {
+  filter: brightness(0) invert(1);
 }
 
 .item-divider {
@@ -29,6 +60,9 @@ page {
   background-color: var(--card);
   border-bottom: 1rpx solid var(--border);
 }
+.setting-hover {
+  background-color: var(--hover);
+}
 .setting-main {
   display: flex;
   align-items: center;
@@ -39,26 +73,6 @@ page {
   font-size: 32rpx;
   color: var(--text);
 }
-.nickname-input {
-  flex: 1;
-  margin-left: 32rpx;
-  text-align: right;
-  font-size: 30rpx;
-  /* CSS variables are not inherited by the native input, so the dark colors are spelled out */
-  color: #444;
-}
-.nickname-placeholder {
-  color: #aaa;
-}
-@media (prefers-color-scheme: dark) {
-  .nickname-input {
-    color: #d8d8d8;
-  }
-  .nickname-placeholder {
-    color: #7d7d7d;
-  }
-}
-
 .setting-value {
   max-width: 420rpx;
   overflow: hidden;

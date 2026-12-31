@@ -5,29 +5,38 @@ const { nameOf } = require('../../utils/avatar');
 
 const app = getApp();
 
-const DEFER_DIRECTIONS = [{ label: '提前', value: -1 }, { label: '延后', value: 1 }];
-const REPEAT_NAMES = fmt.REPEAT_NAMES;
-// Units the backend can schedule, Remind.reschedule() ignores minutes
-const REPEAT_UNITS = ['year', 'month', 'day', 'week', 'hour'];
+const DEFER_DIRECTIONS = [
+  { label: '准时', sign: 0 },
+  { label: '提前', sign: -1 },
+  { label: '延后', sign: 1 }
+];
+const DEFER_MODES = DEFER_DIRECTIONS.map((d) => d.label);
+const DEFER_UNITS = fmt.DEFER_UNITS.map((u) => u.label);
+const REPEAT_MODES = ['不重复', '每'];
+const REPEAT_UNITS = Object.keys(fmt.REPEAT_NAMES);
 
-// Keeps an existing unsupported unit selectable, so confirming the picker doesn't change it
-function repeatUnitsWith(key) {
-  return key && REPEAT_UNITS.indexOf(key) === -1 ? REPEAT_UNITS.concat([key]) : REPEAT_UNITS;
+const EDITABLE_FIELDS = ['title', 'time', 'defer', 'rule', 'desc'];
+
+const COUNTS = Array.from({ length: 100 }, (_, i) => String(i + 1));
+
+function repeatUnits(count) {
+  return count > COUNTS.length ? ['hour'] : REPEAT_UNITS;
 }
-const EDITABLE_FIELDS = ['title', 'time', 'defer', 'repeat', 'desc'];
 
-// Counts 0..99
-const COUNTS = Array.from({ length: 100 }, (_, i) => i);
-
-// Adds the current value to the choices, so confirming a picker never silently changes it
-function countsWith(value) {
-  return COUNTS.indexOf(value) === -1 ? COUNTS.concat([value]).sort((a, b) => a - b) : COUNTS;
+// Keep an existing large count selectable, e.g. a 120-hour interval.
+function picker(modes, units, selection) {
+  const { mode, count, unit } = selection || { mode: 0, count: 1, unit: 0 };
+  const counts = count > COUNTS.length ? COUNTS.concat(String(count)) : COUNTS;
+  return {
+    range: [modes, counts, units],
+    index: [mode, counts.indexOf(String(count)), unit]
+  };
 }
 
 function pick(remind) {
   const r = {};
   EDITABLE_FIELDS.forEach((k) => { r[k] = remind[k]; });
-  r.repeat = Object.assign({}, remind.repeat);
+  r.rule = Object.assign({}, remind.rule);
   r.desc = remind.desc || '';
   return r;
 }
@@ -37,24 +46,28 @@ Page({
     id: '',
     model: null,
     view: {},
-    canEdit: false,
     isOwner: false,
+    canSubscribe: false,
+    subscribing: false,
     modified: false,
+    saving: false,
+    leaving: false,
     notSubscribed: false,
     notFound: false,
     loadFailed: false,
     showParticipants: false,
     people: [],
     ownerName: '',
-    // Ranges are rebuilt from the current value on every render, see refreshView()
-    deferRange: [DEFER_DIRECTIONS.map((d) => d.label), COUNTS.map(String), fmt.DEFER_UNITS.map((u) => u.label)],
-    deferIndex: [0, 0, 0],
-    repeatRange: [['每'], COUNTS.map(String), REPEAT_UNITS.map((k) => REPEAT_NAMES[k])],
-    repeatIndex: [0, 0, 0]
+    deferPicker: null,
+    repeatPicker: null,
+    onTimeRange: [DEFER_MODES, [''], ['']],
+    noRepeatRange: [REPEAT_MODES, [''], ['']],
+    lunarRepeat: false
   },
 
   remind: null,
   original: null,
+  loadSeq: 0,
 
   onLoad(options) {
     this.setData({ id: options.id });
@@ -67,17 +80,18 @@ Page({
 
   load(event) {
     const silent = !!this.data.model || !!(event && event.detail && event.detail.silent);
-    const seq = this.loadSeq = (this.loadSeq || 0) + 1;
+    const seq = ++this.loadSeq;
     return api.get(this.data.id, { silent })
       .then((remind) => {
-        // A save or a newer load happened meanwhile
+        // A write or a newer load happened meanwhile
         if (seq !== this.loadSeq) return;
         this.setData({ notSubscribed: false, notFound: false, loadFailed: false });
         // The cached remind is editable straight away, never throw away what was typed meanwhile
         if (!this.data.modified) this.setRemind(remind);
-        this.askToSubscribe(remind);
+        this.askToSubscribe();
       })
       .catch((err) => {
+        if (seq !== this.loadSeq) return;
         this.setData({
           notSubscribed: err.code === 'not_subscribed',
           notFound: err.statusCode === 404,
@@ -86,17 +100,17 @@ Page({
       });
   },
 
-  setRemind(remind) {
+  setRemind(remind, edits = {}) {
     const userID = app.userID();
     const isOwner = remind.owner.id === userID;
+    const people = [remind.owner].concat(remind.participants || []);
     this.remind = remind;
     this.original = pick(remind);
     this.setData({
-      model: pick(remind),
+      model: Object.assign(pick(remind), edits),
       isOwner,
-      canEdit: isOwner,
-      modified: false,
-      people: [remind.owner].concat(remind.participants || []).map((p) => ({
+      canSubscribe: !!userID && !people.some((p) => p.id === userID),
+      people: people.map((p) => ({
         id: p.id,
         nickname: p.nickname || '',
         name: nameOf(p, p.id === userID),
@@ -111,43 +125,38 @@ Page({
     const m = this.data.model;
     const defer = m.defer || 0;
     const unit = fmt.deferUnit(defer);
-    const deferCount = unit ? Math.abs(defer / unit.value) : 0;
-    const deferCounts = countsWith(deferCount);
-    const deferIndex = unit
-      ? [defer > 0 ? 1 : 0, deferCounts.indexOf(deferCount), fmt.DEFER_UNITS.indexOf(unit)]
-      : [0, 0, 0];
-    const repeat = fmt.getRepeat(m.repeat);
-    const repeatCounts = countsWith(repeat ? repeat.count : 0);
-    this.repeatUnits = repeatUnitsWith(repeat && repeat.key);
-    const repeatIndex = repeat
-      ? [0, repeatCounts.indexOf(repeat.count), this.repeatUnits.indexOf(repeat.key)]
-      : [0, 0, 0];
+    const lunarRepeat = !!(m.rule && m.rule.kind === 'lunar');
+    const repeat = fmt.getRepeat(m.rule);
+    const units = repeatUnits(repeat && repeat.count);
     this.setData({
       view: {
         date: fmt.formatDate(m.time),
         time: fmt.formatTime(m.time),
         dateText: fmt.groupTitle(m.time),
         defer: fmt.formatDefer(defer),
-        repeat: fmt.formatRepeat(m.repeat)
+        repeat: lunarRepeat ? (this.remind.repeat_text || fmt.formatRepeat(m.rule)) : fmt.formatRepeat(m.rule)
       },
-      deferRange: [
-        DEFER_DIRECTIONS.map((d) => d.label),
-        deferCounts.map(String),
-        fmt.DEFER_UNITS.map((u) => u.label)
-      ],
-      deferIndex,
-      repeatRange: [['每'], repeatCounts.map(String), this.repeatUnits.map((k) => REPEAT_NAMES[k])],
-      repeatIndex,
+      lunarRepeat,
+      deferPicker: picker(DEFER_MODES, DEFER_UNITS, unit && {
+        mode: DEFER_DIRECTIONS.findIndex((d) => d.sign === Math.sign(defer)),
+        count: Math.abs(defer / unit.value),
+        unit: fmt.DEFER_UNITS.indexOf(unit)
+      }),
+      repeatPicker: picker(REPEAT_MODES, units.map((key) => fmt.REPEAT_NAMES[key]), repeat && {
+        mode: 1,
+        count: repeat.count,
+        unit: units.indexOf(repeat.key)
+      }),
       modified: this.isModified()
     });
   },
 
   // Fields edited since loaded, only these are saved so that newer server values of the others are kept
-  changes() {
+  changes(original = this.original) {
     const m = this.data.model;
     const changes = {};
     EDITABLE_FIELDS.forEach((k) => {
-      if (JSON.stringify(m[k]) !== JSON.stringify(this.original[k])) changes[k] = m[k];
+      if (JSON.stringify(m[k]) !== JSON.stringify(original[k])) changes[k] = m[k];
     });
     return changes;
   },
@@ -156,23 +165,26 @@ Page({
     return Object.keys(this.changes()).length > 0;
   },
 
-  askToSubscribe(remind) {
-    const userID = app.userID();
-    const ids = (remind.participants || []).map((p) => p.id).concat(remind.owner.id);
-    if (!userID || ids.indexOf(userID) !== -1) return;
+  askToSubscribe() {
+    if (!this.data.canSubscribe || this.data.subscribing) return;
+    const remind = this.remind;
     wx.showModal({
       title: '是否订阅此提醒？',
       content: remind.title + (remind.desc ? '\n' + remind.desc : ''),
       confirmText: '订阅',
       confirmColor: theme.colors().positive,
       success: (res) => {
-        if (!res.confirm) return;
-        api.subscribe(remind.id)
-          .then((newRemind) => {
-            this.setRemind(newRemind);
-            app.globalData.listDirty = true;
-            wx.showToast({ title: '订阅成功' });
-          });
+        if (!res.confirm || !this.data.canSubscribe || this.data.subscribing) return;
+        this.setData({ subscribing: true });
+        api.subscribe(remind.id).then((newRemind) => {
+          // A pending reload may still list us as a visitor.
+          this.loadSeq++;
+          this.setRemind(newRemind);
+          app.globalData.listDirty = true;
+          wx.showToast({ title: '订阅成功' });
+        }, () => {
+          // The API shows the error. Leave the subscribe action available for retry.
+        }).finally(() => this.setData({ subscribing: false }));
       }
     });
   },
@@ -183,7 +195,16 @@ Page({
     this.setData({ modified: this.isModified() });
   },
 
+  explainLunarRule() {
+    wx.showToast({
+      title: '请在公众号重新创建提醒，此项暂不支持修改',
+      icon: 'none',
+      duration: 5000
+    });
+  },
+
   onDateChange(e) {
+    if (this.data.lunarRepeat) return;
     const [y, mo, d] = e.detail.value.split('-').map(Number);
     const t = new Date(this.data.model.time);
     t.setFullYear(y, mo - 1, d);
@@ -199,72 +220,112 @@ Page({
     this.refreshView();
   },
 
+  // Only the picker moves until the user confirms. Cancel restores the model's selection.
+  onColumnChange(e) {
+    const { column, value } = e.detail;
+    const { picker } = e.currentTarget.dataset;
+    const changes = { [picker + '.index[' + column + ']']: value };
+    if (picker === 'repeatPicker' && column === 1) {
+      const { range } = this.data.repeatPicker;
+      const units = repeatUnits(range[1][value]);
+      if (units.length !== range[2].length) {
+        changes['repeatPicker.range[2]'] = units.map((key) => fmt.REPEAT_NAMES[key]);
+        changes['repeatPicker.index[2]'] = units.indexOf('hour');
+      }
+    }
+    this.setData(changes);
+  },
+
   onDeferChange(e) {
-    const [dir, count, unit] = e.detail.value;
-    const defer = DEFER_DIRECTIONS[dir].value * Number(this.data.deferRange[1][count]) * fmt.DEFER_UNITS[unit].value;
+    const [mode, count, unit] = e.detail.value;
+    const sign = DEFER_DIRECTIONS[mode].sign;
+    const defer = sign ? sign * Number(this.data.deferPicker.range[1][count]) * fmt.DEFER_UNITS[unit].value : 0;
     this.setData({ 'model.defer': defer });
     this.refreshView();
   },
 
   onRepeatChange(e) {
-    const [, count, unit] = e.detail.value;
-    const value = Number(this.data.repeatRange[1][count]);
-    const key = this.repeatUnits[unit];
-    const old = this.data.model.repeat || {};
-    // Nothing but the interval, a leftover "original_day" alone would still count as repeating on the backend
-    const repeat = {};
-    if (value) {
-      repeat[key] = value;
-      if (key === 'month' && old.month && old.original_day) repeat.original_day = old.original_day;
+    if (this.data.lunarRepeat) return;
+    const [mode, count, unit] = e.detail.value;
+    let rule = {};
+    if (mode) {
+      const every = Number(this.data.repeatPicker.range[1][count]);
+      const key = repeatUnits(every)[unit];
+      const original = this.original.rule;
+      // Restoring the original selection must also restore its anchor and calendar date.
+      rule = original.unit === key && original.every === every
+        ? original
+        : { kind: key === 'hour' ? 'interval' : 'solar', unit: key, every };
     }
-    this.setData({ 'model.repeat': repeat });
+    this.setData({ 'model.rule': rule });
     this.refreshView();
   },
 
   save() {
-    // Saving marks it as not sent, an unchanged one-off remind could be sent again
-    if (this.saving || !this.data.modified) return;
+    if (this.data.saving) return;
+    if (!this.data.modified) {
+      wx.showToast({ title: '没有需要保存的修改', icon: 'none' });
+      return;
+    }
     const m = this.data.model;
     if (!m.title.trim()) {
       wx.showToast({ title: '请输入提醒内容', icon: 'none' });
       return;
     }
-    this.saving = true;
+    this.setData({ saving: true });
     // Outdates loads still in flight
-    this.loadSeq = (this.loadSeq || 0) + 1;
+    this.loadSeq++;
     const submitted = pick(m);
     api.update(this.data.id, this.changes()).then((remind) => {
       app.globalData.listDirty = true;
-      // Keeps what was typed while saving, everything else is what the server has now, e.g. a cleared original_day
-      const draft = this.data.model;
-      const patch = {};
-      EDITABLE_FIELDS.forEach((k) => {
-        if (JSON.stringify(draft[k]) !== JSON.stringify(submitted[k])) patch['model.' + k] = draft[k];
-      });
-      this.setRemind(remind);
-      if (Object.keys(patch).length) {
-        this.setData(patch);
-        this.refreshView();
-      }
-      wx.showToast({ title: '更新成功' });
-    }).finally(() => {
-      this.saving = false;
-    });
+      // Keeps what was typed while saving, everything else is what the server has now
+      this.setRemind(remind, this.changes(submitted));
+      wx.showToast(this.data.modified
+        ? { title: '还有新修改未保存', icon: 'none' }
+        : { title: '更新成功' });
+    }, () => {
+      // The API shows the error. Keep the draft for retry.
+    }).finally(() => this.setData({ saving: false }));
   },
 
   remove() {
     api.confirmRemove(this.data.id, this.data.isOwner).then((removed) => {
       if (!removed) return;
       app.globalData.listDirty = true;
+      this.setData({ leaving: true });
       setTimeout(() => this.goHome(), 800);
     });
   },
 
+  onBack() {
+    const { leaving, showParticipants } = this.data;
+    if (leaving) return;
+    const stay = () => this.setData({ leaving: false });
+    // Remount the page-container if we stay, so the next back gesture is handled too.
+    this.setData({ leaving: true, showParticipants: false }, () => {
+      if (showParticipants || !this.data.modified || this.data.saving) {
+        if (this.data.saving) wx.showToast({ title: '正在保存，请稍候', icon: 'none' });
+        stay();
+        return;
+      }
+      wx.showModal({
+        title: '有修改尚未保存',
+        content: '返回后将丢失未保存的修改。',
+        cancelText: '继续编辑',
+        confirmText: '放弃修改',
+        confirmColor: '#ef473a',
+        success: (res) => res.confirm ? this.goHome() : stay(),
+        fail: stay
+      });
+    });
+  },
+
   goHome() {
+    const fail = () => this.setData({ leaving: false });
     if (getCurrentPages().length > 1) {
-      wx.navigateBack();
+      wx.navigateBack({ fail });
     } else {
-      wx.switchTab({ url: '/pages/list/list' });
+      wx.switchTab({ url: '/pages/list/list', fail });
     }
   },
 

@@ -131,7 +131,7 @@ angular.module('remind', ['ionic'])
                     label: '确认',
                     type: 'primary',
                     onClick: function () {
-                        httpRequest('/reminds/api/' + id + '/', 'delete', function () {
+                        httpRequest('/reminds/api/v2/' + id + '/', 'delete', function () {
                             if (list !== undefined) {
                                 for (var i = 0; i < list.length; ++i) {
                                     if (list[i].id === id) {
@@ -151,20 +151,20 @@ angular.module('remind', ['ionic'])
         var qrUrlCache = {};
         return {
             getList: function (url, onSuccess) {
-                url = url || '/reminds/api/';
+                url = url || '/reminds/api/v2/';
                 return httpRequest(url, 'get', onSuccess);
             },
             get: function (id, onSuccess) {
-                return httpRequest('/reminds/api/'+id+'/', 'get', onSuccess);
+                return httpRequest('/reminds/api/v2/'+id+'/', 'get', onSuccess);
             },
             update: function (id, payload, onSuccess) {
-                return httpRequest('/reminds/api/'+id+'/', 'patch', function (resp) {
+                return httpRequest('/reminds/api/v2/'+id+'/', 'patch', function (resp) {
                     indicator.show('更新成功', 2000);
                     onSuccess && onSuccess(resp);
                 }, payload);
             },
             subscribe: function (id, onSuccess) {
-                return httpRequest('/reminds/api/'+id+'/subscribe/', 'post', function (resp) {
+                return httpRequest('/reminds/api/v2/'+id+'/subscribe/', 'post', function (resp) {
                     indicator.show('订阅成功', 2000);
                     onSuccess && onSuccess(resp);
                 });
@@ -270,9 +270,26 @@ angular.module('remind', ['ionic'])
     .controller('RemindDetailCtrl', function(remind, $scope, $stateParams, $filter, $ionicPopup, $location, remindManager) {
         var ctrl = this;
 
-        remind.time = new Date(remind.time);
+        var model = angular.copy(remind);
+        model.time = new Date(model.time);
         ctrl.modified = false;
-        ctrl.model = remind;
+        ctrl.model = model;
+        var snapshot = function () {
+            return {
+                time: ctrl.model.time ? ctrl.model.time.getTime() : null,
+                desc: ctrl.model.desc,
+                defer: ctrl.model.defer,
+                rule: angular.copy(ctrl.model.rule),
+                title: ctrl.model.title
+            };
+        };
+        var original = snapshot();
+        ctrl.isLunar = function () {
+            return !!(ctrl.model.rule && ctrl.model.rule.kind === 'lunar');
+        };
+        var refreshModified = function () {
+            ctrl.modified = !angular.equals(snapshot(), original);
+        };
         if (remind.participate_qrcode) {
             $ionicPopup.show({
                 title: '长按扫码，关注公众号后接受邀请',
@@ -304,14 +321,30 @@ angular.module('remind', ['ionic'])
         }
 
         ctrl.update = function () {
-            remindManager.update($stateParams.id, {
-                time: ctrl.model.time.getTime(),
-                desc: ctrl.model.desc,
-                defer: ctrl.model.defer,
-                repeat: ctrl.model.repeat,
-                title: ctrl.model.title
-            }, function () {
-                ctrl.modified = false;
+            if (!ctrl.model.time) return;
+            var data = snapshot();
+            // Only send what changed, a full stale payload could overwrite a reminder the server has advanced
+            var changed = {};
+            Object.keys(data).forEach(function (key) {
+                if (!angular.equals(data[key], original[key])) changed[key] = data[key];
+            });
+            var sent = angular.copy(data);
+            remindManager.update($stateParams.id, changed, function (resp) {
+                var current = snapshot();
+                var baseline = {};
+                Object.keys(original).forEach(function (key) {
+                    var value = key === 'time' ? resp[key] : angular.copy(resp[key]);
+                    if (angular.equals(current[key], sent[key])) {
+                        // Untouched while saving, adopt the server's value, e.g. a rescheduled time
+                        ctrl.model[key] = key === 'time' ? new Date(value) : angular.copy(value);
+                    }
+                    // The saved state is the baseline; edits made while saving stay pending against it
+                    baseline[key] = value;
+                });
+                original = baseline;
+                ctrl.model.repeat_text = resp.repeat_text;
+                angular.extend(remind, resp);
+                refreshModified();
             });
         };
         ctrl.canEdit = function () {
@@ -326,7 +359,7 @@ angular.module('remind', ['ionic'])
            return ctrl.model;
         }, function (newVal, oldVal) {
             if(oldVal && !angular.equals(newVal, oldVal)) {
-                ctrl.modified = true;
+                refreshModified();
             }
             if(newVal && newVal.desc) {
                 document.title = '微定时 — ' + newVal.desc;
@@ -336,7 +369,8 @@ angular.module('remind', ['ionic'])
                     desc: '来自：' + newVal.owner.nickname +
                         '\n时间：' + dateFormatter(newVal.time, 'yyyy/M/d(EEE) HH:mm') +
                         '\n描述：' + newVal.desc +
-                        (formatTimeRepeat(newVal.repeat) ? '\n重复：' + formatTimeRepeat(newVal.repeat) : ''),
+                        (formatRepeatText(newVal.rule, newVal.repeat_text)
+                            ? '\n重复：' + formatRepeatText(newVal.rule, newVal.repeat_text) : ''),
                     link: $location.absUrl(),
                     imgUrl: newVal.owner.headimgurl
                 };
@@ -405,33 +439,24 @@ angular.module('remind', ['ionic'])
         };
 
         ctrl.showRepeatPicker = function () {
-            var countCol = Array.apply(null, {length: 100}).map(function (element, index) {
-                return {
-                    label: index,
-                    value: index,
-                    children: [
-                        {
-                            label: '年',
-                            value: 'year'
-                        },
-                        {
-                            label: '月',
-                            value: 'month'
-                        },
-                        {
-                            label: '天',
-                            value: 'day'
-                        },
-                        {
-                            label: '周',
-                            value: 'week'
-                        },
-                        {
-                            label: '小时',
-                            value: 'hour'
-                        }
-                    ]
-                };
+            if (ctrl.isLunar()) return;
+            var currentEvery = (ctrl.model.rule && ctrl.model.rule.every) || 0;
+            var counts = [];
+            for (var i = 0; i <= 100; i++) {
+                counts.push(i);
+            }
+            if (currentEvery > 100) {
+                counts.push(currentEvery);
+            }
+            var countCol = counts.map(function (count) {
+                var children = count > 100 ? [{label: '小时', value: 'hour'}] : [
+                    {label: '年', value: 'year'},
+                    {label: '月', value: 'month'},
+                    {label: '天', value: 'day'},
+                    {label: '周', value: 'week'},
+                    {label: '小时', value: 'hour'}
+                ];
+                return {label: count, value: count, children: children};
             });
             weui.picker([
                 {
@@ -441,16 +466,20 @@ angular.module('remind', ['ionic'])
                 }
             ], {
                 defaultValue: (function(){
-                    var repeat = ctrl.model.repeat || {};
-                    for (var key in repeat) {
-                        if (repeat[key]) {
-                            return [0, repeat[key], key];
-                        }
+                    var repeat = ctrl.model.rule || {};
+                    if (repeat.unit && repeat.every) {
+                        return [0, repeat.every, repeat.unit];
                     }
                     return [0, 0, 'year'];
                 })(),
                 onConfirm: function (result) {
-                    ctrl.model.repeat[result[2]] = result[1];
+                    var rule = ctrl.model.rule || {};
+                    var kind = result[2] === 'hour' ? 'interval' : 'solar';
+                    if (!result[1]) {
+                        if (rule.kind) ctrl.model.rule = {};
+                    } else if (rule.kind !== kind || rule.unit !== result[2] || rule.every !== result[1]) {
+                        ctrl.model.rule = {kind: kind, unit: result[2], every: result[1]};
+                    }
                     $scope.$apply();
                 },
                 id: 'repeatPicker'+ctrl.model.id
@@ -575,7 +604,7 @@ angular.module('remind', ['ionic'])
                     if (modelValue === undefined) {
                         return null;
                     }
-                    return formatTimeRepeat(modelValue) || '不重复';
+                    return formatRepeatText(modelValue, scope.remindDetailCtrl.model.repeat_text) || '不重复';
                 })];
             }
         };
@@ -593,19 +622,24 @@ angular.module('remind', ['ionic'])
         };
   }]);
 
+function formatRepeatText(repeat, serverText) {
+    if (repeat && repeat.kind === 'lunar') {
+        return serverText || null;
+    }
+    return formatTimeRepeat(repeat) || null;
+}
+
 function formatTimeRepeat(repeat) {
     repeat = repeat || {};
-    for (var key in repeat) {
-        if (repeat[key]) {
-            return '每' + repeat[key] + ({
-                'year': '年',
-                'month': '月',
-                'day': '天',
-                'week': '周',
-                'hour': '小时',
-                'minute': '分钟'
-            }[key]);
-        }
+    var units = {
+        'year': '年',
+        'month': '月',
+        'day': '天',
+        'week': '周',
+        'hour': '小时'
+    };
+    if (units[repeat.unit] && repeat.every) {
+        return '每' + (repeat.every === 1 ? '' : repeat.every) + units[repeat.unit];
     }
     return null;
 }

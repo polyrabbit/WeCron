@@ -60,7 +60,7 @@
       </view>
 
       <view class="hint" wx:if="{{failed}}" bindtap="retry">加载失败，点击重试</view>
-      <view class="empty-state" wx:if="{{loaded && !failed && !groups.length}}">
+      <view class="empty-state" wx:elif="{{loaded && !groups.length && !hasNext}}">
         <view class="empty-title">暂无提醒</view>
         <view class="empty-desc">
           <view>在公众号发消息即可创建提醒</view>
@@ -69,8 +69,11 @@
         <view class="empty-action" bindtap="openAccount" hover-class="empty-action-hover"
               aria-role="button">去公众号创建</view>
       </view>
-      <view class="hint" wx:if="{{loadingNext}}">加载中...</view>
-      <view class="hint hint-end" wx:if="{{loaded && groups.length && !hasNext}}">没有更多了</view>
+      <view class="hint" wx:elif="{{nextState === 'loading'}}">正在加载更多提醒…</view>
+      <view class="hint load-more" wx:elif="{{hasNext}}" bindtap="loadNext" hover-class="item-hover" aria-role="button">
+        {{nextState === 'failed' ? '加载失败，点击重试' : '加载更多提醒'}}
+      </view>
+      <view class="hint hint-end" wx:elif="{{loaded && groups.length}}">没有更多了</view>
 
       <ad-banner wx:if="{{loaded}}" position="list" />
     </block>

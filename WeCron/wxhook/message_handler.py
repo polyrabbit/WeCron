@@ -24,6 +24,11 @@ USER_MESSAGES = frozenset(['text', 'image', 'voice', 'video', 'shortvideo', 'loc
 # WeChat drops a text message over 2048 bytes, keep a margin for the envelope
 MAX_TEXT_REPLY_BYTES = 2000
 TRUNCATED_MARK = '……'
+REMIND_EXAMPLES = (
+    '“两个星期后提醒我去复诊”。\n'
+    '“每月20号提醒我还信用卡[捂脸]”。\n'
+    '“每年农历八月十五提醒我给妈妈过生日”。'
+)
 
 
 def fit_text_reply(text):
@@ -88,8 +93,9 @@ class WechatMessage(object):
                 '\n备注: %s' % reminder.desc,
                 '时间: %s' % reminder.local_time_string()
             ]
-            if reminder.has_repeat():
-                reply_lines.append('重复: %s' % reminder.get_repeat_text())
+            repeat_text = reminder.get_repeat_text()
+            if repeat_text:
+                reply_lines.append('重复: %s' % repeat_text)
             # TODO: add \U0001F449 to the left of 修改
             reply_lines.append('\n' + reminder.link('修改/分享'))
             return self.text_reply('\n'.join(reply_lines))
@@ -106,10 +112,8 @@ class WechatMessage(object):
             )
         return self.text_reply(
             '\U0001F648抱歉，我还只是一个比较初级的定时机器人，理解不了您刚才所说的话：\n\n“%s”\n\n'
-            '或者您可以换个姿势告诉我该怎么定时，比如这样：\n\n'
-            '“两个星期后提醒我去复诊”。\n'
-            '“周五晚上提醒我打电话给老妈”。\n'
-            '“每月20号提醒我还信用卡[捂脸]”。' % self.message.content
+            '或者您可以换个姿势告诉我该怎么定时，比如这样：\n\n%s'
+            % (self.message.content, REMIND_EXAMPLES)
         )
 
     def welcome_text(self):
@@ -161,9 +165,7 @@ class WechatMessage(object):
     def handle_unknown(self):
         return self.text_reply(
             '/:jj如需设置提醒，只需用语音或文字告诉我就行了，比如这样：\n\n'
-            '“两个星期后提醒我去复诊”。\n'
-            '“周五晚上提醒我打电话给老妈”。\n'
-            '“每月20号提醒我还信用卡[捂脸]”。'
+            + REMIND_EXAMPLES
         )
 
     def handle_unknown_event(self):
